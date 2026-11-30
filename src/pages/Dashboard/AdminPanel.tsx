@@ -11,20 +11,40 @@ import {
   RefreshCw,
   Search,
   AlertCircle,
+  Zap,
+  Play,
 } from 'lucide-react';
 import {
   getCurrentUser,
+  getAuthToken,
   fetchAdminOverview,
   adminUpdateUser,
   adminUpdatePayment,
   adminSaveSettings,
   AdminOverviewResponse,
 } from '../../services/authService';
+import { loadCredentials } from '../../services/storageService';
+
+const API_URL = (import.meta as any).env?.VITE_API_URL || 'https://alphapost-backend.onrender.com';
 
 export const AdminPanel: React.FC = () => {
   const user = getCurrentUser();
   const [data, setData] = useState<AdminOverviewResponse | null>(null);
-  const [tab, setTab] = useState<'users' | 'payments' | 'settings'>('users');
+  const [tab, setTab] = useState<'users' | 'payments' | 'settings' | 'autopilot'>('users');
+  const [apEnabled, setApEnabled] = useState(false);
+  const [apIntervalHours, setApIntervalHours] = useState(6);
+  const [apTopic, setApTopic] = useState('Trending news');
+  const [apGeminiKey, setApGeminiKey] = useState('');
+  const [apBlogId, setApBlogId] = useState('');
+  const [apClientId, setApClientId] = useState('');
+  const [apClientSecret, setApClientSecret] = useState('');
+  const [apRefreshToken, setApRefreshToken] = useState('');
+  const [apAccessToken, setApAccessToken] = useState('');
+  const [apBskyHandle, setApBskyHandle] = useState('');
+  const [apBskyPass, setApBskyPass] = useState('');
+  const [apStatus, setApStatus] = useState('');
+  const [apRunning, setApRunning] = useState(false);
+  const [apMeta, setApMeta] = useState<{ lastRunAt?: string; lastStatus?: string; lastPostUrl?: string; lastBlueskyUrl?: string; totalAutoPosts?: number }>({});
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -58,6 +78,34 @@ export const AdminPanel: React.FC = () => {
   useEffect(() => {
     if (user?.role === 'admin') {
       loadOverview();
+      const tok = getAuthToken();
+      const localCreds = loadCredentials();
+      fetch(`${API_URL}/api/admin/autopilot`, {
+        headers: { Authorization: `Bearer ${tok}` },
+      })
+        .then((r) => r.json())
+        .then((res) => {
+          const c = res?.config || {};
+          setApEnabled(Boolean(c.enabled));
+          setApIntervalHours(c.intervalHours || 6);
+          setApTopic(c.topic || 'Trending news');
+          setApGeminiKey(c.geminiApiKey || localCreds.geminiApiKey || '');
+          setApBlogId(c.bloggerBlogId || localCreds.blogger?.blogId || '');
+          setApClientId(c.bloggerClientId || '1055808231986-88lsetk754pm8km4oupie9t6jv3sjbt3.apps.googleusercontent.com');
+          setApClientSecret(c.bloggerClientSecret || '');
+          setApRefreshToken(c.bloggerRefreshToken || '');
+          setApAccessToken(c.bloggerAccessToken || localCreds.blogger?.accessToken || '');
+          setApBskyHandle(c.blueskyHandle || localCreds.bluesky?.handle || '');
+          setApBskyPass(c.blueskyAppPassword || localCreds.bluesky?.appPassword || '');
+          setApMeta({
+            lastRunAt: c.lastRunAt,
+            lastStatus: c.lastStatus,
+            lastPostUrl: c.lastPostUrl,
+            lastBlueskyUrl: c.lastBlueskyUrl,
+            totalAutoPosts: c.totalAutoPosts || 0,
+          });
+        })
+        .catch(() => {});
     }
   }, []);
 
@@ -176,6 +224,17 @@ export const AdminPanel: React.FC = () => {
           }`}
         >
           <Users className="w-4 h-4" /> Users ({data?.users.length ?? 0})
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('autopilot')}
+          className={`flex items-center gap-2 border-2 px-4 py-2 text-xs font-extrabold ${
+            tab === 'autopilot'
+              ? 'border-[#FAFAFA] bg-[#4ADE80] text-[#09090B]'
+              : 'border-[#2B2B36] bg-[#121218] text-[#A1A1AA]'
+          }`}
+        >
+          <Zap className="w-4 h-4" /> 24/7 Server Auto-Pilot
         </button>
         <button
           type="button"
@@ -430,6 +489,186 @@ export const AdminPanel: React.FC = () => {
             {savedNotice && <span className="font-mono text-xs text-[#4ADE80]">{savedNotice}</span>}
           </div>
         </form>
+      )}
+
+      {/* TAB: 24/7 SERVER AUTO-PILOT (ADMIN ONLY) */}
+      {tab === 'autopilot' && (
+        <div className="nb-card-static p-6 space-y-5 max-w-3xl">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-lg font-extrabold text-[#FAFAFA]">
+                24/7 Server Auto-Pilot (Blogger + Bluesky)
+              </h2>
+              <p className="text-xs text-[#A1A1AA]">
+                Runs automatically on the Render server for your admin blog + Bluesky using a permanent Google OAuth Refresh Token (never expires in 1 hour).
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={apRunning}
+              onClick={async () => {
+                setApRunning(true);
+                setApStatus('Running Server Auto-Pilot (Research → Gemini → Blogger → Bluesky)...');
+                try {
+                  const res = await fetch(`${API_URL}/api/admin/autopost/run`, {
+                    method: 'POST',
+                    headers: { Authorization: `Bearer ${getAuthToken()}` },
+                  });
+                  const d = await res.json();
+                  if (!res.ok) throw new Error(d.error || 'Auto-Pilot run failed');
+                  setApStatus(`Published "${d.title}" to Blogger${d.blueskyUrl ? ' & Bluesky!' : '!'}`);
+                  setApMeta((m) => ({
+                    ...m,
+                    lastRunAt: d.lastRunAt,
+                    lastPostUrl: d.postUrl,
+                    lastBlueskyUrl: d.blueskyUrl,
+                    totalAutoPosts: (m.totalAutoPosts || 0) + 1,
+                  }));
+                } catch (e: any) {
+                  setApStatus(`Error: ${e.message}`);
+                } finally {
+                  setApRunning(false);
+                }
+              }}
+              className="nb-btn-yellow px-4 py-2 text-xs flex items-center gap-1.5"
+            >
+              <Play className="w-3.5 h-3.5" />
+              <span>{apRunning ? 'Running...' : 'Run Auto-Pilot Now'}</span>
+            </button>
+          </div>
+
+          {apMeta.lastStatus && (
+            <div className="p-3 rounded-lg bg-[#0D0D12] border border-[#2B2B36] text-xs space-y-1">
+              <div className="font-mono text-[#A1A1AA]">
+                Total Auto-Posts: <strong className="text-[#FFD21F]">{apMeta.totalAutoPosts || 0}</strong> · Last status: <strong className="text-[#FAFAFA]">{apMeta.lastStatus}</strong>
+              </div>
+              {apMeta.lastPostUrl && (
+                <div className="flex flex-wrap gap-3 font-mono">
+                  <a href={apMeta.lastPostUrl} target="_blank" rel="noreferrer" className="text-[#4ADE80] underline">
+                    View Blogger Post →
+                  </a>
+                  {apMeta.lastBlueskyUrl && (
+                    <a href={apMeta.lastBlueskyUrl} target="_blank" rel="noreferrer" className="text-[#22D3EE] underline">
+                      View Bluesky Post →
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setApStatus('');
+              const res = await fetch(`${API_URL}/api/admin/autopilot`, {
+                method: 'PUT',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${getAuthToken()}`,
+                },
+                body: JSON.stringify({
+                  enabled: apEnabled,
+                  intervalHours: Number(apIntervalHours) || 6,
+                  topic: apTopic,
+                  geminiApiKey: apGeminiKey,
+                  bloggerBlogId: apBlogId,
+                  bloggerClientId: apClientId,
+                  bloggerClientSecret: apClientSecret,
+                  bloggerRefreshToken: apRefreshToken,
+                  bloggerAccessToken: apAccessToken,
+                  blueskyHandle: apBskyHandle,
+                  blueskyAppPassword: apBskyPass,
+                }),
+              });
+              if (res.ok) {
+                setApStatus('✓ Auto-Pilot settings saved on server!');
+              } else {
+                const d = await res.json().catch(() => ({}));
+                setApStatus(`Error: ${d.error || 'Failed to save'}`);
+              }
+            }}
+            className="space-y-4"
+          >
+            <label className="flex items-center gap-2.5 text-xs font-bold text-[#FAFAFA] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={apEnabled}
+                onChange={(e) => setApEnabled(e.target.checked)}
+                className="w-4 h-4 accent-[#4ADE80]"
+              />
+              <span>Enable 24/7 Server Auto-Pilot (also pingable via {API_URL}/api/admin/autopost/cron)</span>
+            </label>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block font-mono text-[10px] uppercase text-[#A1A1AA] mb-1">Topic / Niche</label>
+                <select value={apTopic} onChange={(e) => setApTopic(e.target.value)} className="nb-input w-full px-3 py-2 text-xs">
+                  <option value="Trending news">Trending news</option>
+                  <option value="Trending social media">Trending social media</option>
+                  <option value="Facts">Facts</option>
+                  <option value="Something unusual">Something unusual</option>
+                  <option value="True stories">True stories</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-mono text-[10px] uppercase text-[#A1A1AA] mb-1">Post Every (Hours)</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={168}
+                  value={apIntervalHours}
+                  onChange={(e) => setApIntervalHours(Number(e.target.value))}
+                  className="nb-input w-full px-3 py-2 text-xs font-mono"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block font-mono text-[10px] uppercase text-[#A1A1AA] mb-1">Gemini API Key</label>
+                <input type="password" value={apGeminiKey} onChange={(e) => setApGeminiKey(e.target.value)} className="nb-input w-full px-3 py-2 text-xs font-mono" />
+              </div>
+              <div>
+                <label className="block font-mono text-[10px] uppercase text-[#A1A1AA] mb-1">Blogger Blog ID</label>
+                <input type="text" value={apBlogId} onChange={(e) => setApBlogId(e.target.value)} className="nb-input w-full px-3 py-2 text-xs font-mono" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block font-mono text-[10px] uppercase text-[#A1A1AA] mb-1">Google Client ID</label>
+                <input type="text" value={apClientId} onChange={(e) => setApClientId(e.target.value)} className="nb-input w-full px-3 py-2 text-xs font-mono" />
+              </div>
+              <div>
+                <label className="block font-mono text-[10px] uppercase text-[#A1A1AA] mb-1">Google Client Secret</label>
+                <input type="password" value={apClientSecret} onChange={(e) => setApClientSecret(e.target.value)} className="nb-input w-full px-3 py-2 text-xs font-mono" />
+              </div>
+              <div>
+                <label className="block font-mono text-[10px] uppercase text-[#FFD21F] mb-1">Google Refresh Token (Permanent)</label>
+                <input type="password" placeholder="1//0..." value={apRefreshToken} onChange={(e) => setApRefreshToken(e.target.value)} className="nb-input w-full px-3 py-2 text-xs font-mono" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block font-mono text-[10px] uppercase text-[#A1A1AA] mb-1">Bluesky Handle</label>
+                <input type="text" placeholder="ayushheree.bsky.social" value={apBskyHandle} onChange={(e) => setApBskyHandle(e.target.value)} className="nb-input w-full px-3 py-2 text-xs font-mono" />
+              </div>
+              <div>
+                <label className="block font-mono text-[10px] uppercase text-[#A1A1AA] mb-1">Bluesky App Password</label>
+                <input type="password" value={apBskyPass} onChange={(e) => setApBskyPass(e.target.value)} className="nb-input w-full px-3 py-2 text-xs font-mono" />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-4">
+              <button type="submit" className="nb-btn-yellow px-6 py-2.5 text-xs">
+                Save Auto-Pilot Config
+              </button>
+              {apStatus && <span className="font-mono text-xs text-[#4ADE80]">{apStatus}</span>}
+            </div>
+          </form>
+        </div>
       )}
     </div>
   );

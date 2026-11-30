@@ -780,6 +780,359 @@ app.get('/api/research-topic', async (req, res) => {
   }
 });
 
+// ===================== ADMIN 24/7 SERVER AUTO-PILOT (BLOGGER + BLUESKY) =====================
+
+const AutoPilotSchema = new mongoose.Schema({
+  key: { type: String, default: 'admin_autopilot', unique: true },
+  enabled: { type: Boolean, default: false },
+  intervalHours: { type: Number, default: 6 },
+  topic: { type: String, default: 'Trending news' },
+  geminiApiKey: { type: String, default: '' },
+  bloggerBlogId: { type: String, default: '' },
+  bloggerClientId: { type: String, default: '' },
+  bloggerClientSecret: { type: String, default: '' },
+  bloggerRefreshToken: { type: String, default: '' },
+  bloggerAccessToken: { type: String, default: '' },
+  blueskyHandle: { type: String, default: '' },
+  blueskyAppPassword: { type: String, default: '' },
+  lastRunAt: { type: String, default: '' },
+  lastStatus: { type: String, default: 'Idle' },
+  lastPostUrl: { type: String, default: '' },
+  lastBlueskyUrl: { type: String, default: '' },
+  totalAutoPosts: { type: Number, default: 0 },
+});
+const AutoPilotModel = mongoose.models.AutoPilot || mongoose.model('AutoPilot', AutoPilotSchema);
+
+let inMemoryAutoPilot = {
+  key: 'admin_autopilot',
+  enabled: false,
+  intervalHours: 6,
+  topic: 'Trending news',
+  geminiApiKey: '',
+  bloggerBlogId: '',
+  bloggerClientId: '',
+  bloggerClientSecret: '',
+  bloggerRefreshToken: '',
+  bloggerAccessToken: '',
+  blueskyHandle: '',
+  blueskyAppPassword: '',
+  lastRunAt: '',
+  lastStatus: 'Idle',
+  lastPostUrl: '',
+  lastBlueskyUrl: '',
+  totalAutoPosts: 0,
+};
+
+async function getAutoPilotConfig() {
+  if (isMongoConnected) {
+    let doc = await AutoPilotModel.findOne({ key: 'admin_autopilot' });
+    if (!doc) doc = await AutoPilotModel.create({ key: 'admin_autopilot' });
+    return doc;
+  }
+  return inMemoryAutoPilot;
+}
+
+async function generateWithGeminiServer(apiKey, prompt) {
+  const models = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-2.5-flash'];
+  let lastErr = 'Gemini failed';
+  for (const model of models) {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.75, maxOutputTokens: 4096 },
+        }),
+      }
+    );
+    if (res.ok) {
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      if (text) return text;
+    } else {
+      const e = await res.json().catch(() => ({}));
+      lastErr = e?.error?.message || res.statusText;
+    }
+  }
+  throw new Error(lastErr);
+}
+
+async function runServerAutoPilot() {
+  const cfg = await getAutoPilotConfig();
+  if (!cfg.geminiApiKey) throw new Error('Gemini API key is missing in Auto-Pilot settings.');
+  if (!cfg.bloggerBlogId) throw new Error('Blogger Blog ID is missing in Auto-Pilot settings.');
+
+  // 1. Obtain fresh Google OAuth access token (refresh token preferred so it never expires!)
+  let accessToken = cfg.bloggerAccessToken;
+  if (cfg.bloggerClientId && cfg.bloggerClientSecret && cfg.bloggerRefreshToken) {
+    const tokRes = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: cfg.bloggerClientId,
+        client_secret: cfg.bloggerClientSecret,
+        refresh_token: cfg.bloggerRefreshToken,
+        grant_type: 'refresh_token',
+      }),
+    });
+    const tokData = await tokRes.json();
+    if (!tokRes.ok || !tokData.access_token) {
+      throw new Error(tokData?.error_description || tokData?.error || 'Failed to refresh Google OAuth token');
+    }
+    accessToken = tokData.access_token;
+  }
+  if (!accessToken) {
+    throw new Error('No Google OAuth Refresh Token or Access Token configured.');
+  }
+
+  // 2. Research real story via Google News RSS + Wikipedia + Wikimedia Commons
+  const query = cfg.topic || 'Trending news';
+  let newsTitle = '';
+  let newsSnippet = '';
+  try {
+    const rssRes = await fetch(
+      `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=en-US&gl=US&ceid=US:en`,
+      { headers: { 'User-Agent': 'AlphaStudioBot/1.0' } }
+    );
+    if (rssRes.ok) {
+      const xml = await rssRes.text();
+      const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 5);
+      if (items.length > 0) {
+        const pick = items[Math.floor(Math.random() * items.length)][1];
+        newsTitle = ((pick.match(/<title><!\[CDATA\[(.*?)\]\]><\/title>/) || pick.match(/<title>(.*?)<\/title>/) || [])[1] || '')
+          .replace(/\s+-\s+[^-]+$/, '')
+          .trim();
+        newsSnippet = ((pick.match(/<description><!\[CDATA\[(.*?)\]\]><\/description>/) || pick.match(/<description>(.*?)<\/description>/) || [])[1] || '')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+    }
+  } catch {}
+
+  const subject = newsTitle || query;
+  let coverImageUrl = '';
+  try {
+    const cleanQ = subject.replace(/[^\w\s-]/g, ' ').trim().split(/\s+/).slice(0, 5).join(' ');
+    const wmRes = await fetch(
+      `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(cleanQ)}&gsrnamespace=6&gsrlimit=6&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=1200&format=json`
+    );
+    if (wmRes.ok) {
+      const wmData = await wmRes.json();
+      const pages = Object.values(wmData?.query?.pages || {});
+      for (const p of pages) {
+        const info = p?.imageinfo?.[0];
+        if (info && ['image/jpeg', 'image/png', 'image/webp'].includes(info.mime) && (info.width || 0) >= 400) {
+          coverImageUrl = info.thumburl || info.url;
+          break;
+        }
+      }
+    }
+  } catch {}
+
+  // 3. Generate grounded article HTML with Gemini
+  const articlePrompt = `Write a concrete, engaging, human-sounding blog article (around 900-1200 words) in clean HTML (use <h1>, <h2>, <p>, <ul>, <li>, <blockquote> — no markdown fences).
+Specific researched story/topic: "${subject}"
+Niche: ${query}
+Context: ${newsSnippet || 'Use verified real-world facts, dates, and details.'}
+Avoid generic AI clichés or vague titles. Start with an <h1> title.`;
+
+  let html = await generateWithGeminiServer(cfg.geminiApiKey, articlePrompt);
+  html = html.replace(/^```html\s*/i, '').replace(/```$/i, '').trim();
+  const title = (html.match(/<h[12][^>]*>(.*?)<\/h[12]>/i)?.[1] || subject).replace(/<[^>]+>/g, '').trim().slice(0, 110);
+
+  if (coverImageUrl) {
+    html = `<figure style="margin:0 0 22px 0;"><img src="${coverImageUrl}" alt="${title.replace(/"/g, '&quot;')}" style="width:100%;max-width:1200px;border-radius:12px;display:block;" /><figcaption style="font-size:12px;color:#9ca3af;margin-top:6px;">Photo: Wikimedia Commons</figcaption></figure>\n${html}`;
+  }
+
+  // 4. Publish to Blogger v3
+  const bRes = await fetch(`https://www.googleapis.com/blogger/v3/blogs/${cfg.bloggerBlogId}/posts/`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      kind: 'blogger#post',
+      title,
+      content: html,
+      labels: [query],
+    }),
+  });
+  const bData = await bRes.json();
+  if (!bRes.ok) {
+    throw new Error(bData?.error?.message || `Blogger API error (${bRes.status})`);
+  }
+  const postUrl = bData.url;
+
+  // 5. Cross-post to Bluesky with hook, hashtags, and thumbnail link card
+  let blueskyUrl = '';
+  if (cfg.blueskyHandle && cfg.blueskyAppPassword && postUrl) {
+    const excerpt = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+    let hook = `${title}\n\n#${query.toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+    try {
+      const h = await generateWithGeminiServer(
+        cfg.geminiApiKey,
+        `Write a punchy 2-sentence curiosity hook (max 190 chars) + 2 short lowercase hashtags (e.g. #news #trending) for a Bluesky post about: "${title}". Context: ${excerpt}. Output ONLY the hook and hashtags, no URL.`
+      );
+      if (h?.trim()) hook = h.trim().slice(0, 220);
+    } catch {}
+
+    const sRes = await fetch('https://bsky.social/xrpc/com.atproto.server.createSession', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: cfg.blueskyHandle.trim(), password: cfg.blueskyAppPassword.trim() }),
+    });
+    const session = await sRes.json();
+    if (sRes.ok && session.accessJwt) {
+      let thumbBlob;
+      if (coverImageUrl) {
+        try {
+          const iRes = await fetch(coverImageUrl);
+          if (iRes.ok) {
+            const buf = Buffer.from(await iRes.arrayBuffer());
+            if (buf.length > 0 && buf.length < 950000) {
+              const uRes = await fetch('https://bsky.social/xrpc/com.atproto.repo.uploadBlob', {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${session.accessJwt}`, 'Content-Type': iRes.headers.get('content-type') || 'image/jpeg' },
+                body: buf,
+              });
+              if (uRes.ok) thumbBlob = (await uRes.json()).blob;
+            }
+          }
+        } catch {}
+      }
+
+      const fullText = `${hook}\n\n${postUrl}`.slice(0, 300);
+      const encoder = new TextEncoder();
+      const facets = [];
+      if (fullText.includes(postUrl)) {
+        const byteStart = encoder.encode(fullText.slice(0, fullText.indexOf(postUrl))).length;
+        const byteEnd = byteStart + encoder.encode(postUrl).length;
+        facets.push({ index: { byteStart, byteEnd }, features: [{ $type: 'app.bsky.richtext.facet#link', uri: postUrl }] });
+      }
+      for (const m of fullText.matchAll(/(^|\s)(#[a-zA-Z0-9_]+)/g)) {
+        const tagWithHash = m[2];
+        const startIdx = (m.index ?? 0) + m[1].length;
+        const byteStart = encoder.encode(fullText.slice(0, startIdx)).length;
+        const byteEnd = byteStart + encoder.encode(tagWithHash).length;
+        facets.push({ index: { byteStart, byteEnd }, features: [{ $type: 'app.bsky.richtext.facet#tag', tag: tagWithHash.slice(1) }] });
+      }
+
+      const recRes = await fetch('https://bsky.social/xrpc/com.atproto.repo.createRecord', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${session.accessJwt}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          repo: session.did,
+          collection: 'app.bsky.feed.post',
+          record: {
+            $type: 'app.bsky.feed.post',
+            text: fullText,
+            facets: facets.length ? facets : undefined,
+            createdAt: new Date().toISOString(),
+            embed: {
+              $type: 'app.bsky.embed.external',
+              external: {
+                uri: postUrl,
+                title: title.slice(0, 140),
+                description: excerpt.slice(0, 300),
+                ...(thumbBlob ? { thumb: thumbBlob } : {}),
+              },
+            },
+          },
+        }),
+      });
+      if (recRes.ok) {
+        const rec = await recRes.json();
+        const rkey = String(rec.uri || '').split('/').pop();
+        blueskyUrl = `https://bsky.app/profile/${session.handle}/post/${rkey}`;
+      }
+    }
+  }
+
+  cfg.lastRunAt = new Date().toISOString();
+  cfg.lastStatus = `Published "${title}"`;
+  cfg.lastPostUrl = postUrl;
+  cfg.lastBlueskyUrl = blueskyUrl;
+  cfg.totalAutoPosts = (cfg.totalAutoPosts || 0) + 1;
+  if (isMongoConnected && typeof cfg.save === 'function') await cfg.save();
+
+  return { title, postUrl, blueskyUrl, lastRunAt: cfg.lastRunAt };
+}
+
+app.get('/api/admin/autopilot', requireAuth, requireAdmin, async (_req, res) => {
+  try {
+    const cfg = await getAutoPilotConfig();
+    res.json({ config: cfg });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/admin/autopilot', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const cfg = await getAutoPilotConfig();
+    const fields = [
+      'enabled', 'intervalHours', 'topic', 'geminiApiKey',
+      'bloggerBlogId', 'bloggerClientId', 'bloggerClientSecret', 'bloggerRefreshToken', 'bloggerAccessToken',
+      'blueskyHandle', 'blueskyAppPassword',
+    ];
+    for (const f of fields) {
+      if (req.body[f] !== undefined) cfg[f] = req.body[f];
+    }
+    if (isMongoConnected && typeof cfg.save === 'function') await cfg.save();
+    res.json({ config: cfg });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/autopost/run', requireAuth, requireAdmin, async (_req, res) => {
+  try {
+    const result = await runServerAutoPilot();
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    try {
+      const cfg = await getAutoPilotConfig();
+      cfg.lastStatus = `Error: ${err.message}`;
+      if (isMongoConnected && typeof cfg.save === 'function') await cfg.save();
+    } catch {}
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// External cron endpoint (can be pinged by cron-job.org or GitHub Actions to wake Render)
+app.get('/api/admin/autopost/cron', async (req, res) => {
+  try {
+    const cfg = await getAutoPilotConfig();
+    if (!cfg.enabled) return res.json({ skipped: true, reason: 'Auto-Pilot disabled' });
+    const elapsedMs = cfg.lastRunAt ? Date.now() - new Date(cfg.lastRunAt).getTime() : Infinity;
+    const dueMs = Math.max(1, cfg.intervalHours || 6) * 3600_000;
+    if (elapsedMs < dueMs) return res.json({ skipped: true, reason: 'Not due yet', nextInMinutes: Math.ceil((dueMs - elapsedMs) / 60000) });
+    const result = await runServerAutoPilot();
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Background server scheduler (runs every 15 minutes while server is awake)
+setInterval(async () => {
+  try {
+    const cfg = await getAutoPilotConfig();
+    if (!cfg.enabled) return;
+    const elapsedMs = cfg.lastRunAt ? Date.now() - new Date(cfg.lastRunAt).getTime() : Infinity;
+    const dueMs = Math.max(1, cfg.intervalHours || 6) * 3600_000;
+    if (elapsedMs >= dueMs) {
+      await runServerAutoPilot();
+    }
+  } catch (err) {
+    console.warn('Auto-Pilot background tick error:', err.message);
+  }
+}, 15 * 60 * 1000);
+
 app.listen(PORT, () => {
   console.log(`AlphaPost BYOK API Server running on port ${PORT}`);
 });
