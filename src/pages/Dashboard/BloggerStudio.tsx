@@ -265,7 +265,16 @@ export const BloggerStudio: React.FC = () => {
     setRunReport(null);
 
     try {
-      const targetSite = savedSites.find((s) => s.blogId === rule.blogId) || activeSite;
+      const freshCreds = loadCredentials();
+      const targetSite =
+        freshCreds.bloggerSites?.find((s) => s.blogId === rule.blogId) ||
+        savedSites.find((s) => s.blogId === rule.blogId) ||
+        activeSite;
+      const tokenToUse = targetSite?.accessToken || freshCreds.blogger.accessToken || accessToken;
+      if (!tokenToUse) {
+        throw new Error('Google Blogger is not signed in. Click "Sign in with Google (Connect Blogger)" at the top first.');
+      }
+
       const wordTarget = parseInt(rule.lengthRange, 10) || 1200;
       const ownLinks =
         rule.internalLinksCount > 0
@@ -299,12 +308,16 @@ export const BloggerStudio: React.FC = () => {
         });
       }
 
+      const finalHtml = titlePicUrl
+        ? `<div style="margin-bottom:20px;"><img src="${titlePicUrl}" alt="${h1OrH2.replace(/"/g, '&quot;')}" style="width:100%;max-width:1200px;border-radius:12px;" /></div>\n${html}`
+        : html;
+
       const pubRes = await publishToBlogger({
         blogId: rule.blogId,
         apiKey: targetSite?.apiKey || apiKey,
-        accessToken: targetSite?.accessToken || accessToken,
+        accessToken: tokenToUse,
         title: h1OrH2.slice(0, 110),
-        content: html,
+        content: finalHtml,
         labels: [rule.category],
         isDraft: false,
       });
