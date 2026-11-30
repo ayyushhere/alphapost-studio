@@ -39,6 +39,27 @@ export const Auth: React.FC = () => {
   const googleBtnRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    const onMsg = async (e: MessageEvent) => {
+      if (e.origin === window.location.origin && e.data?.type === 'GOOGLE_AUTH_ACCESS_TOKEN' && e.data.token) {
+        setLoading(true);
+        setError('');
+        try {
+          const uRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+            headers: { Authorization: `Bearer ${e.data.token}` },
+          });
+          const profile = await uRes.json();
+          if (!profile?.email) throw new Error('Could not read Google account email.');
+          await loginWithGoogle({ demoEmail: profile.email, demoName: profile.name || profile.email.split('@')[0] });
+          navigate('/dashboard');
+        } catch (err: any) {
+          setError(err.message || 'Google sign-in failed');
+        } finally {
+          setLoading(false);
+        }
+      }
+    };
+    window.addEventListener('message', onMsg);
+
     fetchPublicConfig().then((cfg) => {
       const resolvedClientId =
         cfg.googleClientId ||
@@ -88,7 +109,24 @@ export const Auth: React.FC = () => {
         }
       }
     });
+    return () => window.removeEventListener('message', onMsg);
   }, [isRegister, navigate]);
+
+  const launchGoogleOAuthPopup = () => {
+    const cid =
+      config.googleClientId ||
+      (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID ||
+      '1055808231986-88lsetk754pm8km4oupie9t6jv3sjbt3.apps.googleusercontent.com';
+    const redirectUri = `${window.location.origin}/dashboard/accounts`;
+    const authUrl =
+      `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(cid)}` +
+      `&redirect_uri=${encodeURIComponent(redirectUri)}` +
+      `&response_type=token` +
+      `&scope=${encodeURIComponent('openid email profile')}` +
+      `&state=auth_login` +
+      `&prompt=select_account`;
+    window.open(authUrl, 'alphastudio_google_login', 'width=520,height=640');
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -189,23 +227,20 @@ export const Auth: React.FC = () => {
               </div>
             )}
 
-            {/* Google Login Section */}
-            <div className="mb-5">
-              {config.googleClientId ? (
-                <div ref={googleBtnRef} className="flex justify-center" />
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setShowDemoGoogleModal(true)}
-                  disabled={loading}
-                  className="w-full flex items-center justify-center gap-3 border-2 border-[#FAFAFA] bg-[#121218] hover:bg-[#1E1E28] text-[#FAFAFA] font-bold text-sm py-3 px-4 transition-all shadow-[3px_3px_0px_#22D3EE]"
-                >
-                  <svg className="w-4 h-4" viewBox="0 0 24 24">
-                    <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.6-2.5C16.8 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.8 9.1-9.2 0-.6-.1-1.1-.2-1.6H12z" />
-                  </svg>
-                  <span>Continue with Google</span>
-                </button>
-              )}
+            {/* Google Login Section — always visible even if GSI script is blocked */}
+            <div className="mb-5 space-y-2.5">
+              {config.googleClientId && <div ref={googleBtnRef} className="flex justify-center" />}
+              <button
+                type="button"
+                onClick={launchGoogleOAuthPopup}
+                disabled={loading}
+                className="w-full flex items-center justify-center gap-3 border-2 border-[#FAFAFA] bg-[#121218] hover:bg-[#1E1E28] text-[#FAFAFA] font-bold text-sm py-3 px-4 transition-all shadow-[3px_3px_0px_#22D3EE]"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24">
+                  <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.6-2.5C16.8 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.8 9.1-9.2 0-.6-.1-1.1-.2-1.6H12z" />
+                </svg>
+                <span>Continue with Google</span>
+              </button>
             </div>
 
             <div className="relative my-5 flex items-center">

@@ -86,9 +86,14 @@ export const AccountsHub: React.FC = () => {
     if (hash && hash.includes('access_token=')) {
       const params = new URLSearchParams(hash.slice(1));
       const token = params.get('access_token');
+      const state = params.get('state');
       if (token) {
         if (window.opener) {
-          window.opener.postMessage({ type: 'BLOGGER_OAUTH_TOKEN', token }, window.location.origin);
+          if (state === 'auth_login') {
+            window.opener.postMessage({ type: 'GOOGLE_AUTH_ACCESS_TOKEN', token }, window.location.origin);
+          } else {
+            window.opener.postMessage({ type: 'BLOGGER_OAUTH_TOKEN', token }, window.location.origin);
+          }
           window.close();
           return;
         }
