@@ -403,7 +403,7 @@ export const BloggerStudio: React.FC = () => {
           : pubRes.message || `✓ Article synthesized for "${rule.name}" (Add OAuth Token in site credentials to auto-publish live).`,
         blogPostUrl: pubRes.postUrl,
         bskyPostUrl,
-        titlePicUrl,
+        titlePicUrl: coverPicUrl,
       });
       confetti({ particleCount: 55, spread: 75, origin: { y: 0.6 } });
     } catch (err: any) {
