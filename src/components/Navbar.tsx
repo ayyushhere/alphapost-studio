@@ -133,7 +133,7 @@ export const Navbar: React.FC = () => {
               className="nb-btn-yellow text-xs px-4 py-2 flex items-center gap-1.5 whitespace-nowrap"
             >
               <Zap className="w-3.5 h-3.5" />
-              <span>Start free</span>
+              <span>Open Studio</span>
             </Link>
           </div>
 
@@ -210,11 +210,11 @@ export const Navbar: React.FC = () => {
               Log in
             </Link>
             <Link
-              to="/register"
+              to="/dashboard"
               onClick={() => setIsMobileMenuOpen(false)}
               className="nb-btn-yellow text-center w-full py-2.5 text-xs"
             >
-              Start free
+              Open Studio
             </Link>
           </div>
         </div>

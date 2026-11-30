@@ -59,7 +59,7 @@ export const Home: React.FC = () => {
                 className="nb-btn-dark text-sm px-7 py-3.5 flex items-center justify-center gap-2"
               >
                 <Zap className="w-4 h-4 text-[#FFD21F]" />
-                <span>Start free</span>
+                <span>Open Studio</span>
               </Link>
             </div>
 
