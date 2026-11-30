@@ -1,21 +1,72 @@
-import React from 'react';
-import { Users, FileText, Send, Video, MessageSquare, Globe } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Wrench, Briefcase, FileText, Server, Shield, Zap } from 'lucide-react';
+
+const API_URL = (import.meta as any).env?.VITE_API_URL || 'https://alphapost-backend.onrender.com';
+
+interface PublicStats {
+  totalJobs: number;
+  totalNotes: number;
+  totalUsers: number;
+  toolCount: number;
+  activeSince: string;
+  freeForever: boolean;
+  mongoConnected: boolean;
+}
 
 export const StatsBar: React.FC = () => {
-  const stats = [
-    { label: 'Members', value: '19,700+', icon: Users, accent: '#FFD21F' },
-    { label: 'Articles published', value: '335,475+', icon: FileText, accent: '#FF5E3A' },
-    { label: 'Posts sent', value: '403,434+', icon: Send, accent: '#22D3EE' },
-    { label: 'Videos made', value: '39,149+', icon: Video, accent: '#A78BFA' },
-    { label: 'Community posts', value: '1,110+', icon: MessageSquare, accent: '#4ADE80' },
-    { label: 'Countries', value: '156', icon: Globe, accent: '#FAFAFA' },
+  const [stats, setStats] = useState<PublicStats | null>(null);
+
+  useEffect(() => {
+    fetch(`${API_URL}/api/stats/public`)
+      .then((r) => r.json())
+      .then(setStats)
+      .catch(() => setStats(null));
+  }, []);
+
+  const items = [
+    {
+      label: 'Free Tools',
+      value: stats ? String(stats.toolCount) : '28',
+      icon: Wrench,
+      accent: '#FFD21F',
+    },
+    {
+      label: 'Jobs Logged',
+      value: stats ? String(stats.totalJobs) : '—',
+      icon: Briefcase,
+      accent: '#FF5E3A',
+    },
+    {
+      label: 'Notes Saved',
+      value: stats ? String(stats.totalNotes) : '—',
+      icon: FileText,
+      accent: '#22D3EE',
+    },
+    {
+      label: 'Backend',
+      value: stats ? (stats.mongoConnected ? 'Atlas Live' : 'In-Memory') : 'Loading',
+      icon: Server,
+      accent: '#4ADE80',
+    },
+    {
+      label: 'Registered Users',
+      value: stats ? (stats.totalUsers > 0 ? String(stats.totalUsers) : 'Early Access') : '—',
+      icon: Shield,
+      accent: '#A78BFA',
+    },
+    {
+      label: 'API Cost',
+      value: '$0 / mo',
+      icon: Zap,
+      accent: '#FAFAFA',
+    },
   ];
 
   return (
     <div className="w-full bg-[#121218] border-y-2 border-[#2B2B36] py-6">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-6">
-          {stats.map((stat, idx) => {
+          {items.map((stat, idx) => {
             const Icon = stat.icon;
             return (
               <div

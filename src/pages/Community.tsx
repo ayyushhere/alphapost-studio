@@ -101,7 +101,10 @@ export const Community: React.FC = () => {
             Community Discussions &amp; Case Studies
           </h1>
           <p className="text-xs sm:text-sm text-[#A1A1AA]">
-            {COMMUNITY_STATS.totalMembers.toLocaleString()}+ creators discussing Blogging, SEO, AdSense, Adsterra, Gemini API, and YouTube Shorts.
+          {COMMUNITY_STATS.totalMembers > 0
+            ? COMMUNITY_STATS.totalMembers.toLocaleString() + '+ creators'
+            : 'Creators'}{' '}
+            discussing Blogging, SEO, AdSense, Adsterra, Gemini API, and YouTube Shorts.
           </p>
         </div>
 
@@ -170,13 +173,13 @@ export const Community: React.FC = () => {
             <div className="grid grid-cols-2 gap-3 text-center">
               <div className="p-2.5 rounded-lg bg-[#0D0D12] border border-[#2B2B36]">
                 <span className="font-display text-lg font-extrabold text-[#FAFAFA] block">
-                  {COMMUNITY_STATS.totalMembers.toLocaleString()}
+                  Early Access
                 </span>
                 <span className="font-mono text-[10px] text-[#A1A1AA]">Members</span>
               </div>
               <div className="p-2.5 rounded-lg bg-[#0D0D12] border border-[#2B2B36]">
                 <span className="font-display text-lg font-extrabold text-[#FAFAFA] block">
-                  {COMMUNITY_STATS.totalPosts + posts.length - INITIAL_COMMUNITY_POSTS.length}
+                  {posts.length}
                 </span>
                 <span className="font-mono text-[10px] text-[#A1A1AA]">Posts</span>
               </div>
@@ -204,11 +207,12 @@ export const Community: React.FC = () => {
             <div key={post.id} className={`nb-card p-5 sm:p-6 ${post.isPinned ? 'border-[#FFD21F]' : ''}`}>
               <div className="flex items-center justify-between gap-3 mb-3">
                 <div className="flex items-center gap-2.5">
-                  <img
-                    src={post.author.avatar}
-                    alt={post.author.name}
-                    className="w-9 h-9 rounded-md object-cover border-2 border-[#FAFAFA]"
-                  />
+                  <div
+                    className="w-9 h-9 rounded-md border-2 border-[#FAFAFA] flex items-center justify-center font-display font-extrabold text-sm text-[#09090B] shrink-0"
+                    style={{ backgroundColor: post.author.accentColor || '#FFD21F' }}
+                  >
+                    {post.author.name.charAt(0).toUpperCase()}
+                  </div>
                   <div>
                     <div className="flex items-center gap-1.5">
                       <span className="text-xs font-bold text-[#FAFAFA]">{post.author.name}</span>

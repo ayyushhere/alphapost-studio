@@ -29,7 +29,8 @@ export interface CommunityPost {
   title: string;
   author: {
     name: string;
-    avatar: string;
+    avatar?: string;
+    accentColor?: string;
     badge?: string;
     tier?: string;
   };

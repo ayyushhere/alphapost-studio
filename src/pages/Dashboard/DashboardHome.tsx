@@ -1,14 +1,38 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Key, Clock, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, Key, Clock, ShieldCheck, Server, Bell, Lightbulb } from 'lucide-react';
 import { TOOL_CATEGORIES, TOOLS_DATA } from '../../data/toolsData';
 import { loadCredentials } from '../../services/storageService';
 
+const API_URL = (import.meta as any).env?.VITE_API_URL || 'https://alphapost-backend.onrender.com';
+
+interface AdminNotice {
+  greeting?: string;
+  message?: string;
+  serverStatus?: string;
+  toolCount?: number;
+  tip?: string;
+  serverTime?: string;
+}
+
 export const DashboardHome: React.FC = () => {
   const [creds, setCreds] = useState(loadCredentials());
+  const [adminNotice, setAdminNotice] = useState<AdminNotice | null>(null);
+  const [backendStatus, setBackendStatus] = useState<'loading' | 'live' | 'offline'>('loading');
 
   useEffect(() => {
     setCreds(loadCredentials());
+
+    // Fetch admin notice from backend
+    fetch(`${API_URL}/api/admin/notice`)
+      .then((r) => r.json())
+      .then((data) => {
+        setAdminNotice(data);
+        setBackendStatus('live');
+      })
+      .catch(() => {
+        setBackendStatus('offline');
+      });
   }, []);
 
   return (
@@ -34,6 +58,40 @@ export const DashboardHome: React.FC = () => {
           <Link to="/dashboard/cron" className="nb-btn-yellow text-xs px-4 py-2.5 flex items-center gap-1.5">
             <Clock className="w-3.5 h-3.5" /> 24/7 GitHub Crons
           </Link>
+        </div>
+      </div>
+
+      {/* Admin Welcome & Live Backend Notice */}
+      <div className="nb-card p-5 border-[#FFD21F] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-mono text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-[#FFD21F] text-[#09090B] flex items-center gap-1">
+              <Bell className="w-3 h-3" /> Admin Welcome
+            </span>
+            <span className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded border flex items-center gap-1 ${
+              backendStatus === 'live'
+                ? 'bg-[#4ADE80]/10 text-[#4ADE80] border-[#4ADE80]/40'
+                : backendStatus === 'loading'
+                ? 'bg-[#22D3EE]/10 text-[#22D3EE] border-[#22D3EE]/40'
+                : 'bg-[#FF5E3A]/10 text-[#FF5E3A] border-[#FF5E3A]/40'
+            }`}>
+              <Server className="w-3 h-3" />
+              {backendStatus === 'live'
+                ? adminNotice?.serverStatus || 'Backend Live'
+                : backendStatus === 'loading'
+                ? 'Connecting to Backend...'
+                : 'Backend Offline'}
+            </span>
+          </div>
+          <p className="text-xs sm:text-sm text-[#FAFAFA] font-medium leading-relaxed">
+            {adminNotice?.message || 'Welcome to AlphaPost Studio! Configure your free Gemini API key in Accounts Hub to start publishing.'}
+          </p>
+          {adminNotice?.tip && (
+            <p className="text-[11px] text-[#A1A1AA] flex items-center gap-1.5">
+              <Lightbulb className="w-3.5 h-3.5 text-[#FFD21F] shrink-0" />
+              <span>{adminNotice.tip}</span>
+            </p>
+          )}
         </div>
       </div>
 

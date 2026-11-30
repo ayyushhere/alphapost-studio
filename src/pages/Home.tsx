@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Flame, MessageSquare, Search, ShieldCheck, Zap } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Flame, MessageSquare, PlusCircle, Search, ShieldCheck, Zap } from 'lucide-react';
 import { HeroStage } from '../components/HeroStage';
 import { StatsBar } from '../components/StatsBar';
 import { ToolCard } from '../components/ToolCard';
@@ -9,7 +9,18 @@ import { AdBanner } from '../components/AdBanner';
 import { TOOLS_DATA, TOOL_CATEGORIES } from '../data/toolsData';
 import { INITIAL_COMMUNITY_POSTS } from '../data/communityData';
 
+const API_URL = (import.meta as any).env?.VITE_API_URL || 'https://alphapost-backend.onrender.com';
+
 export const Home: React.FC = () => {
+  const [adminNotice, setAdminNotice] = useState<{ message?: string; tip?: string } | null>(null);
+
+  useEffect(() => {
+    fetch(`${API_URL}/api/admin/notice`)
+      .then((r) => r.json())
+      .then(setAdminNotice)
+      .catch(() => setAdminNotice(null));
+  }, []);
+
   return (
     <div className="pb-20">
       {/* ================= HERO SECTION (MINIMALIST DARK NEO-BRUTALIST) ================= */}
@@ -30,7 +41,7 @@ export const Home: React.FC = () => {
             </h1>
 
             <p className="text-base sm:text-lg text-[#A1A1AA] leading-relaxed max-w-xl">
-              Auto post to nine social sites, turn pictures and news into articles on your own blog, make AI videos and shorts, and ask 19,700+ other creators what is actually working. One free account for all of it.
+              Auto post to nine social sites, turn pictures and news into articles on your own blog, make AI videos and shorts, and join other creators in a growing community. One free account for all of it.
             </p>
 
             {/* Primary Dual CTAs */}
@@ -77,6 +88,26 @@ export const Home: React.FC = () => {
 
       {/* ================= LIVE NUMBERS BAR ================= */}
       <StatsBar />
+
+      {/* ================= ADMIN NOTICE (from backend) ================= */}
+      {adminNotice?.message && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+          <div className="bg-[#121218] border-2 border-[#FFD21F] rounded-xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <span className="font-mono text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-[#FFD21F] text-[#09090B]">
+                📢 Admin Notice
+              </span>
+              <p className="text-sm text-[#FAFAFA] font-medium leading-snug">{adminNotice.message}</p>
+              {adminNotice.tip && (
+                <p className="text-xs text-[#71717A]">💡 {adminNotice.tip}</p>
+              )}
+            </div>
+            <Link to="/dashboard/accounts" className="nb-btn-yellow text-xs px-4 py-2.5 shrink-0 whitespace-nowrap">
+              Set Up Keys →
+            </Link>
+          </div>
+        </div>
+      )}
 
       {/* ================= INSTANT PUBLIC TOOLS BAR (NO LOGIN) ================= */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12">
@@ -136,6 +167,7 @@ export const Home: React.FC = () => {
             <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#FAFAFA]">
               The community comes first
             </h2>
+            <p className="text-xs text-[#71717A] mt-1">Starter threads — be the first to reply and grow the conversation.</p>
           </div>
 
           <Link
@@ -153,11 +185,12 @@ export const Home: React.FC = () => {
               <div>
                 <div className="flex items-center justify-between gap-3 mb-3">
                   <div className="flex items-center gap-2.5">
-                    <img
-                      src={post.author.avatar}
-                      alt={post.author.name}
-                      className="w-8 h-8 rounded-md object-cover border-2 border-[#FAFAFA]"
-                    />
+                    <div
+                      className="w-8 h-8 rounded-md border-2 border-[#FAFAFA] flex items-center justify-center font-display font-extrabold text-sm text-[#09090B]"
+                      style={{ backgroundColor: post.author.accentColor || '#FFD21F' }}
+                    >
+                      {post.author.name.charAt(0).toUpperCase()}
+                    </div>
                     <div>
                       <span className="text-xs font-bold text-[#FAFAFA] block">
                         {post.author.name}
@@ -187,8 +220,8 @@ export const Home: React.FC = () => {
                   <span>{post.repliesCount} replies</span>
                   <span>{post.likesCount} likes</span>
                 </div>
-                <Link to="/community" className="text-[#FFD21F] font-bold hover:underline">
-                  Read →
+                <Link to="/community" className="text-[#FFD21F] font-bold hover:underline flex items-center gap-1">
+                  <PlusCircle className="w-3 h-3" /> Join →
                 </Link>
               </div>
             </div>
