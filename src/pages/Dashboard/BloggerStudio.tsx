@@ -65,6 +65,7 @@ export const BloggerStudio: React.FC = () => {
     blogPostUrl?: string;
     bskyPostUrl?: string;
     titlePicUrl?: string;
+    needsGoogleReauth?: boolean;
   } | null>(null);
 
   // Bluesky Bridge
@@ -407,7 +408,19 @@ export const BloggerStudio: React.FC = () => {
       });
       confetti({ particleCount: 55, spread: 75, origin: { y: 0.6 } });
     } catch (err: any) {
-      setRunReport({ ok: false, msg: err.message || 'Automation run failed.' });
+      const errMsg = err?.message || 'Automation run failed.';
+      const isAuthErr =
+        errMsg.toLowerCase().includes('invalid authentication credentials') ||
+        errMsg.toLowerCase().includes('unauthenticated') ||
+        errMsg.toLowerCase().includes('not signed in') ||
+        errMsg.toLowerCase().includes('oauth');
+      setRunReport({
+        ok: false,
+        msg: isAuthErr
+          ? 'Your Google Blogger session expired (Google tokens last 1 hour). Click "Reconnect Google" to sign in again, then hit Run Post Now.'
+          : errMsg,
+        needsGoogleReauth: isAuthErr,
+      });
     } finally {
       setRunningRuleId(null);
     }
@@ -693,6 +706,15 @@ export const BloggerStudio: React.FC = () => {
               }`}
             >
               <p className="font-bold">{runReport.msg}</p>
+              {runReport.needsGoogleReauth && (
+                <button
+                  type="button"
+                  onClick={launchBloggerGoogleLogin}
+                  className="nb-btn-yellow text-xs px-4 py-2 inline-flex items-center gap-1.5"
+                >
+                  <span>Reconnect Google →</span>
+                </button>
+              )}
               <div className="flex flex-wrap gap-4 font-mono">
                 {runReport.blogPostUrl && (
                   <a href={runReport.blogPostUrl} target="_blank" rel="noreferrer" className="text-[#FFD21F] underline">
