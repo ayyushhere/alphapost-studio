@@ -3,19 +3,11 @@ import { X, Zap, Link2, Info, Sparkles, Clock } from 'lucide-react';
 import { SavedBloggerSite, BloggerAutomationRule, loadCredentials, saveCredentials } from '../../../services/storageService';
 
 const FIFTY_TOPICS = [
-  'True stories', 'Artificial intelligence tools', 'Personal finance & saving', 'Blogging & SEO growth',
-  'Home workouts & gym', 'Quick weeknight recipes', 'Parenting & family life', 'Remote work & productivity',
-  'Budget travel guides', 'Tech gadget reviews', 'Online side hustles', 'Cybersecurity & privacy',
-  'Small business marketing', 'Mental focus & habits', 'Healthy nutrition snacks', 'Photography composition',
-  'Minimalist home design', 'DIY home repairs', 'Beginner coding tutorials', 'Renewable energy tech',
-  'History deep dives', 'Space exploration news', 'Wildlife & nature facts', 'Sustainable living tips',
-  'Pet care & training', 'Gardening in small spaces', 'Electric vehicles & EV charging', 'Car maintenance 101',
-  'Study hacks & memory', 'Book summaries & takeaways', 'Coffee brewing techniques', 'Skincare routines',
-  'Men & women capsule style', 'Real estate basics', 'Retirement planning', 'E-commerce dropshipping',
-  'Podcasting & audio gear', 'Video editing workflows', 'YouTube growth strategies', 'Pinterest traffic tips',
-  'Career & interview prep', 'Freelancing client tips', 'Sleep optimization', 'Stress relief methods',
-  'Time management systems', 'Weekend crafts & art', 'Interior lighting design', 'Smartphone camera tricks',
-  'Cloud tools & automation', 'Micro-SaaS building',
+  'Trending social media',
+  'Trending news',
+  'Facts',
+  'Something unusual',
+  'True stories',
 ];
 
 interface BlogAutomationModalProps {
@@ -37,7 +29,7 @@ export const BlogAutomationModal: React.FC<BlogAutomationModalProps> = ({
   const [name, setName] = useState('');
   const [selectedBlogId, setSelectedBlogId] = useState(initialBlogId || savedSites[0]?.blogId || '');
   const [writeMode, setWriteMode] = useState<'category' | 'prompt'>('category');
-  const [category, setCategory] = useState('True stories');
+  const [category, setCategory] = useState('Trending social media');
   const [customPrompt, setCustomPrompt] = useState('');
   const [lengthRange, setLengthRange] = useState('1200 to 1500 words');
   const [writingStyle, setWritingStyle] = useState('Helpful article');
@@ -97,7 +89,7 @@ export const BlogAutomationModal: React.FC<BlogAutomationModalProps> = ({
               Set up your blog automation
             </h2>
             <p className="text-xs text-[#A1A1AA] mt-0.5">
-              Pick a category or write your own prompt. AlphaPost writes the whole article, puts it on your blog and shares it.
+              Pick a category or write your own prompt. AlphaStudio writes the whole article, puts it on your blog and shares it.
             </p>
           </div>
           <button
@@ -179,11 +171,11 @@ export const BlogAutomationModal: React.FC<BlogAutomationModalProps> = ({
                 <div className="flex items-center justify-between gap-2 mb-1">
                   <span className="font-display text-xs font-extrabold text-[#FAFAFA]">Pick a category</span>
                   <span className="font-mono text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#FFD21F] text-[#09090B]">
-                    50+ TOPICS
+                    5 TOPICS
                   </span>
                 </div>
                 <p className="text-[11px] text-[#A1A1AA] leading-snug">
-                  Stories, gym, recipes, money, tech, parenting and many more. A new subject every time.
+                  Trending social media, trending news, facts, something unusual &amp; true stories.
                 </p>
               </button>
 
