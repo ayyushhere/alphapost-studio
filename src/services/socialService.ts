@@ -1,0 +1,263 @@
+/**
+ * Social Channels & AT Protocol Direct Client
+ * Telegram Bot API, Facebook Graph API v19 (+ First Comment Link),
+ * Bluesky AT Protocol (`app.bsky.embed.external` rich link card + clickable facets), Pinterest v5.
+ */
+
+export interface TelegramCredentials {
+  botToken: string;
+  chatId: string;
+}
+
+export interface FacebookCredentials {
+  pageId: string;
+  pageAccessToken: string;
+}
+
+export interface BlueskyCredentials {
+  handle: string;
+  appPassword: string;
+}
+
+export interface BlueskyLinkCardOptions {
+  uri: string;
+  title: string;
+  description?: string;
+}
+
+export interface PinterestCredentials {
+  accessToken: string;
+  boardId: string;
+}
+
+export const postToTelegram = async (
+  creds: TelegramCredentials,
+  message: string,
+  options?: { buttonText?: string; buttonUrl?: string; silent?: boolean }
+) => {
+  if (!creds.botToken || !creds.chatId) {
+    throw new Error('Telegram Bot Token and Channel Chat ID are required.');
+  }
+
+  const payload: Record<string, any> = {
+    chat_id: creds.chatId,
+    text: message,
+    parse_mode: 'HTML',
+    disable_notification: Boolean(options?.silent),
+  };
+
+  if (options?.buttonText && options?.buttonUrl) {
+    payload.reply_markup = {
+      inline_keyboard: [[{ text: options.buttonText, url: options.buttonUrl }]],
+    };
+  }
+
+  const res = await fetch(`https://api.telegram.org/bot${creds.botToken}/sendMessage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.description || `Telegram API error: ${res.statusText}`);
+  }
+
+  return await res.json();
+};
+
+export const postToFacebookPage = async (
+  creds: FacebookCredentials,
+  message: string,
+  options?: { link?: string; firstCommentLink?: string; scheduledUnixTime?: number }
+) => {
+  if (!creds.pageId || !creds.pageAccessToken) {
+    throw new Error('Facebook Page ID and Page Access Token are required.');
+  }
+
+  const params: Record<string, any> = {
+    message,
+    access_token: creds.pageAccessToken,
+  };
+  if (options?.link) params.link = options.link;
+  if (options?.scheduledUnixTime) {
+    params.published = false;
+    params.scheduled_publish_time = options.scheduledUnixTime;
+  }
+
+  const res = await fetch(`https://graph.facebook.com/v19.0/${creds.pageId}/feed`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || `Facebook Graph API error: ${res.statusText}`);
+  }
+
+  const created = await res.json();
+
+  if (options?.firstCommentLink && created.id && !options?.scheduledUnixTime) {
+    await fetch(`https://graph.facebook.com/v19.0/${created.id}/comments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: `Read the full breakdown here 👉 ${options.firstCommentLink}`,
+        access_token: creds.pageAccessToken,
+      }),
+    }).catch(() => null);
+  }
+
+  return created;
+};
+
+const createBlueskySession = async (creds: BlueskyCredentials) => {
+  if (!creds.handle || !creds.appPassword) {
+    throw new Error('Bluesky Handle (e.g. name.bsky.social) and App Password are required.');
+  }
+
+  const sessionRes = await fetch('https://bsky.social/xrpc/com.atproto.server.createSession', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      identifier: creds.handle.trim().replace(/^@/, ''),
+      password: creds.appPassword.trim(),
+    }),
+  });
+
+  if (!sessionRes.ok) {
+    const err = await sessionRes.json().catch(() => ({}));
+    throw new Error(err.message || 'Bluesky authentication failed. Check Handle & App Password.');
+  }
+
+  return sessionRes.json();
+};
+
+export const testBlueskyConnection = async (creds: BlueskyCredentials) => {
+  const session = await createBlueskySession(creds);
+  return {
+    success: true,
+    handle: session.handle,
+    did: session.did,
+  };
+};
+
+export const publishToBluesky = async (
+  creds: BlueskyCredentials,
+  text: string,
+  linkOrCard?: string | BlueskyLinkCardOptions
+) => {
+  const session = await createBlueskySession(creds);
+
+  const linkCard: BlueskyLinkCardOptions | undefined =
+    typeof linkOrCard === 'string'
+      ? linkOrCard
+        ? { uri: linkOrCard, title: linkOrCard, description: 'Read full post on blog.' }
+        : undefined
+      : linkOrCard;
+
+  const linkUrl = linkCard?.uri;
+  const fullText = linkUrl
+    ? text.includes(linkUrl)
+      ? text.slice(0, 300)
+      : `${text.slice(0, Math.max(0, 295 - linkUrl.length))}\n\n${linkUrl}`.slice(0, 300)
+    : text.slice(0, 300);
+
+  // Build proper UTF-8 byte facet for clickable link inside post body
+  const facets: any[] = [];
+  if (linkUrl && fullText.includes(linkUrl)) {
+    const encoder = new TextEncoder();
+    const prefixBytes = encoder.encode(fullText.slice(0, fullText.indexOf(linkUrl))).length;
+    const linkBytes = encoder.encode(linkUrl).length;
+    facets.push({
+      index: { byteStart: prefixBytes, byteEnd: prefixBytes + linkBytes },
+      features: [{ $type: 'app.bsky.richtext.facet#link', uri: linkUrl }],
+    });
+  }
+
+  const recordPayload: Record<string, any> = {
+    $type: 'app.bsky.feed.post',
+    text: fullText,
+    facets: facets.length > 0 ? facets : undefined,
+    createdAt: new Date().toISOString(),
+  };
+
+  // Attach Rich Website Link Card Embed (`app.bsky.embed.external`) so Bluesky shows title + description + clickable card!
+  if (linkCard?.uri) {
+    recordPayload.embed = {
+      $type: 'app.bsky.embed.external',
+      external: {
+        uri: linkCard.uri,
+        title: (linkCard.title || linkCard.uri).slice(0, 140),
+        description: (linkCard.description || 'Read the full article on our blog.').slice(0, 300),
+      },
+    };
+  }
+
+  const recordRes = await fetch('https://bsky.social/xrpc/com.atproto.repo.createRecord', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${session.accessJwt}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      repo: session.did,
+      collection: 'app.bsky.feed.post',
+      record: recordPayload,
+    }),
+  });
+
+  if (!recordRes.ok) {
+    const err = await recordRes.json().catch(() => ({}));
+    throw new Error(err.message || 'Bluesky post creation failed.');
+  }
+
+  const created = await recordRes.json();
+  const rkey = String(created.uri || '').split('/').pop();
+  const postUrl = rkey ? `https://bsky.app/profile/${session.handle}/post/${rkey}` : undefined;
+  return { ...created, postUrl, handle: session.handle };
+};
+
+export const publishToPinterest = async (
+  creds: PinterestCredentials,
+  options: { title: string; description: string; link?: string; imageBase64?: string }
+) => {
+  if (!creds.accessToken || !creds.boardId) {
+    throw new Error('Pinterest OAuth Access Token and Board ID are required.');
+  }
+
+  const mediaSource = options.imageBase64
+    ? {
+        source_type: 'image_base64',
+        content_type: 'image/png',
+        data: options.imageBase64.replace(/^data:image\/\w+;base64,/, ''),
+      }
+    : undefined;
+
+  if (!mediaSource) {
+    throw new Error('Pin image is required to publish via Pinterest API v5.');
+  }
+
+  const res = await fetch('https://api.pinterest.com/v5/pins', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${creds.accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      board_id: creds.boardId,
+      title: options.title.slice(0, 100),
+      description: options.description.slice(0, 500),
+      link: options.link || undefined,
+      media_source: mediaSource,
+    }),
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || `Pinterest API error: ${res.statusText}`);
+  }
+
+  return await res.json();
+};

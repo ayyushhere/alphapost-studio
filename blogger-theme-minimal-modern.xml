@@ -1,0 +1,1257 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE html>
+<html b:version='2' class='v2' expr:dir='data:blog.languageDirection' xmlns='http://www.w3.org/1999/xhtml' xmlns:b='http://www.google.com/2005/gml/b' xmlns:data='http://www.google.com/2005/gml/data' xmlns:expr='http://www.google.com/2005/gml/expr'>
+<head>
+  <meta charset='utf-8'/>
+  <meta content='width=device-width, initial-scale=1.0' name='viewport'/>
+  <b:include data='blog' name='all-head-content'/>
+
+  <b:if cond='data:blog.url == data:blog.homepageUrl'>
+    <title><data:blog.title/></title>
+  <b:elseif cond='data:blog.pageType == &quot;item&quot; or data:blog.pageType == &quot;static_page&quot;'/>
+    <title><data:blog.pageName/> — <data:blog.title/></title>
+  <b:else/>
+    <title><data:blog.pageTitle/></title>
+  </b:if>
+
+  <link href='https://fonts.googleapis.com' rel='preconnect'/>
+  <link crossorigin='anonymous' href='https://fonts.gstatic.com' rel='preconnect'/>
+  <link href='https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;family=Space+Grotesk:wght@600;700&amp;display=swap' rel='stylesheet'/>
+
+  <script type='text/javascript'>
+  //<![CDATA[
+  (function () {
+    try {
+      var saved = localStorage.getItem('ayushhere_theme');
+      if (saved === 'dark' || saved === 'light') {
+        document.documentElement.setAttribute('data-theme', saved);
+      } else {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    } catch (e) {
+      document.documentElement.setAttribute('data-theme', 'light');
+    }
+  })();
+  //]]>
+  </script>
+
+  <b:skin><![CDATA[
+    /* Minimal Modern Editorial Theme for ayushhere + Adsterra */
+    :root {
+      --bg: #FAFAFA;
+      --surface: #FFFFFF;
+      --surface-2: #F4F4F5;
+      --ink: #09090B;
+      --muted: #52525B;
+      --border: #E4E4E7;
+      --border-strong: #D4D4D8;
+      --accent: #18181B;
+      --accent-ink: #FFFFFF;
+      --brand: #2563EB;
+      --highlight: #FEF3C7;
+      --highlight-ink: #92400E;
+      --shadow-sm: 0 1px 2px rgba(9, 9, 11, 0.04);
+      --shadow-md: 0 10px 30px -12px rgba(9, 9, 11, 0.09);
+      --radius: 16px;
+    }
+
+    html[data-theme='dark'] {
+      --bg: #09090B;
+      --surface: #121218;
+      --surface-2: #1A1A22;
+      --ink: #FAFAFA;
+      --muted: #A1A1AA;
+      --border: #27272F;
+      --border-strong: #3F3F46;
+      --accent: #FAFAFA;
+      --accent-ink: #09090B;
+      --brand: #38BDF8;
+      --highlight: rgba(255, 210, 31, 0.14);
+      --highlight-ink: #FFD21F;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 12px 32px -12px rgba(0, 0, 0, 0.65);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 16px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    img {
+      max-width: 100%;
+      height: auto;
+    }
+
+    /* Reading progress bar */
+    #reading-progress {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 0%;
+      height: 3px;
+      background: linear-gradient(90deg, var(--brand), #F59E0B);
+      z-index: 9999;
+      transition: width 0.08s linear;
+    }
+
+    /* Sticky Minimalist Header */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      background-color: color-mix(in srgb, var(--bg) 86%, transparent);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 66px;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 1.15rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-mark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .header-nav {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .nav-links {
+      display: none;
+      align-items: center;
+      gap: 18px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .nav-links a:hover {
+      color: var(--ink);
+    }
+
+    @media (min-width: 768px) {
+      .nav-links {
+        display: flex;
+      }
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .search-mini {
+      display: none;
+      align-items: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 12px;
+      transition: border-color 0.15s ease;
+    }
+
+    .search-mini:focus-within {
+      border-color: var(--ink);
+    }
+
+    .search-mini input {
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--ink);
+      font-size: 0.82rem;
+      width: 150px;
+      font-family: inherit;
+    }
+
+    .search-mini button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    @media (min-width: 640px) {
+      .search-mini {
+        display: flex;
+      }
+    }
+
+    .theme-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .theme-toggle:hover {
+      border-color: var(--ink);
+    }
+
+    /* Responsive Adsterra Leaderboard Bar */
+    .ad-banner-shell {
+      margin: 20px auto 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .ad-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .ad-desktop-728 {
+      display: none;
+      min-height: 90px;
+      width: 728px;
+      max-width: 100%;
+      overflow: hidden;
+      text-align: center;
+    }
+
+    .ad-mobile-320 {
+      display: block;
+      min-height: 50px;
+      width: 320px;
+      max-width: 100%;
+      overflow: hidden;
+      text-align: center;
+    }
+
+    @media (min-width: 780px) {
+      .ad-desktop-728 {
+        display: block;
+      }
+      .ad-mobile-320 {
+        display: none;
+      }
+    }
+
+    /* Editorial Intro Strip */
+    .hero-strip {
+      padding: 28px 0 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .hero-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      width: fit-content;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--highlight);
+      color: var(--highlight-ink);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .hero-title {
+      margin: 0;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+    }
+
+    .hero-desc {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.98rem;
+      max-width: 620px;
+    }
+
+    /* Two-column Main Layout */
+    .layout-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 28px;
+      padding: 22px 0 56px;
+      align-items: start;
+    }
+
+    @media (min-width: 980px) {
+      .layout-grid {
+        grid-template-columns: minmax(0, 1fr) 336px;
+        gap: 32px;
+      }
+    }
+
+    /* Post Feed Grid */
+    .posts-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 22px;
+    }
+
+    @media (min-width: 680px) {
+      .posts-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .posts-grid .post-card:first-child {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: 1.15fr 1fr;
+        align-items: stretch;
+      }
+    }
+
+    .post-meta-row .pill-tag ~ .pill-tag,
+    .article-breadcrumb .bc-label ~ .bc-label,
+    #navbar,
+    .Navbar {
+      display: none !important;
+    }
+
+    .post-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .post-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-md);
+    }
+
+    .post-thumb {
+      display: block;
+      position: relative;
+      background: var(--surface-2);
+      aspect-ratio: 16 / 10;
+      overflow: hidden;
+    }
+
+    .posts-grid .post-card:first-child .post-thumb {
+      aspect-ratio: auto;
+      min-height: 260px;
+    }
+
+    .post-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.35s ease;
+    }
+
+    .post-card:hover .post-thumb img {
+      transform: scale(1.03);
+    }
+
+    .post-thumb-fallback {
+      width: 100%;
+      height: 100%;
+      min-height: 190px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: linear-gradient(135deg, var(--surface-2) 0%, var(--border) 100%);
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .post-card-body {
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+
+    .post-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .pill-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .post-card-title {
+      margin: 0;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.25rem;
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+    }
+
+    .posts-grid .post-card:first-child .post-card-title {
+      font-size: clamp(1.35rem, 2.2vw, 1.7rem);
+    }
+
+    .post-card-excerpt {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.6;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .post-card-footer {
+      margin-top: auto;
+      padding-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .read-link {
+      color: var(--brand);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Single Article Detail View */
+    .article-shell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: clamp(22px, 4vw, 42px);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .article-breadcrumb {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    .article-title {
+      margin: 0 0 16px;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(1.85rem, 3.6vw, 2.6rem);
+      line-height: 1.14;
+      letter-spacing: -0.03em;
+    }
+
+    .article-author-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 0;
+      margin-bottom: 24px;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    .author-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .author-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: var(--accent-ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+    }
+
+    .article-content {
+      font-size: 1.0625rem;
+      line-height: 1.82;
+      color: var(--ink);
+      overflow-wrap: anywhere;
+    }
+
+    .article-content p {
+      margin: 0 0 1.35em;
+    }
+
+    .article-content h2,
+    .article-content h3,
+    .article-content h4 {
+      font-family: 'Space Grotesk', sans-serif;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+      margin: 1.75em 0 0.7em;
+    }
+
+    .article-content img {
+      border-radius: 12px;
+      margin: 14px auto;
+      display: block;
+    }
+
+    .article-content a {
+      color: var(--brand);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .article-content blockquote {
+      margin: 1.5em 0;
+      padding: 14px 20px;
+      border-left: 3px solid var(--brand);
+      background: var(--surface-2);
+      border-radius: 0 10px 10px 0;
+      color: var(--muted);
+    }
+
+    .article-content ul, .article-content ol {
+      padding-left: 1.4em;
+      margin: 0 0 1.35em;
+    }
+
+    .article-tags {
+      margin-top: 28px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .copy-share-btn {
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--ink);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .copy-share-btn:hover {
+      border-color: var(--ink);
+    }
+
+    /* Native Banner Slot */
+    .ad-native-box {
+      margin-top: 24px;
+      padding: 16px;
+      border-radius: var(--radius);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Pagination / Next-Prev */
+    .pager-bar {
+      margin-top: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .pager-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: border-color 0.15s ease;
+    }
+
+    .pager-btn:hover {
+      border-color: var(--ink);
+    }
+
+    /* Sidebar Cards */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      position: sticky;
+      top: 86px;
+    }
+
+    .sidebar-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .sidebar-card-title {
+      margin: 0 0 12px;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 0.92rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .ad-box-300 {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 255px;
+      overflow: hidden;
+    }
+
+    .popular-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .popular-item {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .popular-item:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .popular-item img {
+      width: 58px;
+      height: 58px;
+      border-radius: 10px;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: var(--surface-2);
+    }
+
+    .popular-item-title {
+      font-size: 0.86rem;
+      font-weight: 600;
+      line-height: 1.35;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .labels-cloud {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .label-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+      font-weight: 500;
+      transition: border-color 0.15s ease;
+    }
+
+    .label-chip:hover {
+      border-color: var(--ink);
+    }
+
+    /* Comments Section Styling */
+    .comments-wrap {
+      margin-top: 24px;
+      padding: 24px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .comments-wrap h3, .comments-wrap h4 {
+      font-family: 'Space Grotesk', sans-serif;
+      margin-top: 0;
+    }
+
+    .comment-block, .comment-content {
+      color: var(--ink);
+      font-size: 0.94rem;
+    }
+
+    /* Minimal Footer */
+    .site-footer {
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      padding: 28px 0;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    /* Hide unnecessary Blogger utility clutter cleanly */
+    .status-msg-wrap {
+      margin-bottom: 18px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+  ]]></b:skin>
+</head>
+
+<body>
+  <div id='reading-progress'></div>
+
+  <!-- STICKY MINIMAL MODERN NAVBAR -->
+  <header class='site-header'>
+    <div class='container header-inner'>
+      <div class='header-nav'>
+        <b:section class='header' id='header' maxwidgets='1' showaddelement='no'>
+          <b:widget id='Header1' locked='true' title='ayushhere (Header)' type='Header' version='1'>
+            <b:includable id='main'>
+              <a class='brand-link' expr:href='data:blog.homepageUrl'>
+                <span class='brand-mark'>A</span>
+                <span><b:if cond='data:title'><data:title/><b:else/><data:blog.title/></b:if></span>
+              </a>
+            </b:includable>
+            <b:includable id='description'/>
+            <b:includable id='title'/>
+          </b:widget>
+        </b:section>
+
+        <nav aria-label='Main Navigation' class='nav-links'>
+          <a expr:href='data:blog.homepageUrl'>Home</a>
+          <a href='/search/label/true%20stories'>True Stories</a>
+          <a href='/search/label/history'>History</a>
+          <a href='#topics'>Topics</a>
+        </nav>
+      </div>
+
+      <div class='header-actions'>
+        <form class='search-mini' expr:action='data:blog.searchUrl' method='get'>
+          <input aria-label='Search articles' name='q' placeholder='Search articles...' type='search'/>
+          <button aria-label='Submit search' type='submit'>
+            <svg fill='none' height='15' stroke='currentColor' stroke-width='2' viewBox='0 0 24 24' width='15'>
+              <circle cx='11' cy='11' r='8'/>
+              <path d='m21 21-4.3-4.3'/>
+            </svg>
+          </button>
+        </form>
+
+        <button aria-label='Toggle dark mode' class='theme-toggle' id='theme-toggle-btn' type='button'>
+          <span id='theme-toggle-icon'>◐</span>
+          <span id='theme-toggle-label'>Theme</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- TOP RESPONSIVE ADSTERRA LEADERBOARD (728x90 Desktop / 320x50 Mobile) -->
+  <div class='container'>
+    <div class='ad-banner-shell'>
+      <span class='ad-label'>Sponsored</span>
+      <div class='ad-desktop-728'>
+        <script type='text/javascript'>
+        //<![CDATA[
+        atOptions = {
+          'key' : '64b7937f4bd9a46748af44fab47defbe',
+          'format' : 'iframe',
+          'height' : 90,
+          'width' : 728,
+          'params' : {}
+        };
+        //]]>
+        </script>
+        <script data-cfasync='false' src='https://dcengg.org/22/64b7937f4bd9a46748af44fab47defbe' type='text/javascript'></script>
+      </div>
+      <div class='ad-mobile-320'>
+        <script type='text/javascript'>
+        //<![CDATA[
+        atOptions = {
+          'key' : 'b1bd1f42dccc7a1b8d52829b95079759',
+          'format' : 'iframe',
+          'height' : 50,
+          'width' : 320,
+          'params' : {}
+        };
+        //]]>
+        </script>
+        <script data-cfasync='false' src='https://dcengg.org/22/b1bd1f42dccc7a1b8d52829b95079759' type='text/javascript'></script>
+      </div>
+    </div>
+  </div>
+
+  <!-- EDITORIAL HERO INTRO (HOMEPAGE ONLY) -->
+  <b:if cond='data:blog.url == data:blog.homepageUrl'>
+    <div class='container'>
+      <section class='hero-strip'>
+        <span class='hero-kicker'>Curated Stories &amp; Deep Dives</span>
+        <h1 class='hero-title'><data:blog.title/></h1>
+        <b:if cond='data:blog.metaDescription'>
+          <p class='hero-desc'><data:blog.metaDescription/></p>
+        <b:else/>
+          <p class='hero-desc'>Minimalist reads on remarkable true stories, history, ideas, and everyday discoveries.</p>
+        </b:if>
+      </section>
+    </div>
+  </b:if>
+
+  <!-- MAIN CONTENT + RIGHT SIDEBAR -->
+  <div class='container layout-grid'>
+    <main>
+      <b:section class='main' id='main' showaddelement='yes'>
+        <b:widget id='Blog1' locked='true' title='Blog Posts' type='Blog' version='1'>
+          <b:includable id='main' var='top'>
+            <!-- Search / Label Status Notice -->
+            <b:if cond='data:blog.searchLabel or data:blog.searchQuery'>
+              <div class='status-msg-wrap'>
+                <b:if cond='data:blog.searchLabel'>
+                  Showing articles tagged <strong>#<data:blog.searchLabel/></strong>
+                <b:elseif cond='data:blog.searchQuery'/>
+                  Search results for <strong>&quot;<data:blog.searchQuery/>&quot;</strong>
+                </b:if>
+              </div>
+            </b:if>
+
+            <b:if cond='data:posts.empty'>
+              <div class='article-shell'>
+                <h2 class='article-title'>No articles found</h2>
+                <p>No posts matched your filter. Head back to the <a expr:href='data:blog.homepageUrl'>homepage</a> to browse all articles.</p>
+              </div>
+            </b:if>
+
+            <!-- SINGLE ARTICLE OR PAGE -->
+            <b:if cond='data:blog.pageType == &quot;item&quot; or data:blog.pageType == &quot;static_page&quot;'>
+              <b:loop values='data:posts' var='post'>
+                <article class='article-shell'>
+                  <div class='article-breadcrumb'>
+                    <a expr:href='data:blog.homepageUrl'>Home</a>
+                    <span>/</span>
+                    <b:if cond='data:post.labels'>
+                      <b:loop values='data:post.labels' var='label'>
+                        <span class='bc-label'>
+                          <a expr:href='data:label.url'><data:label.name/></a>
+                          <span> /</span>
+                        </span>
+                      </b:loop>
+                    </b:if>
+                    <span>Article</span>
+                  </div>
+
+                  <h1 class='article-title'><data:post.title/></h1>
+
+                  <div class='article-author-bar'>
+                    <div class='author-badge'>
+                      <span class='author-avatar'>A</span>
+                      <div>
+                        <div><data:post.author/></div>
+                        <div style='font-size: 0.76rem; font-weight: 400; color: var(--muted);'>
+                          Published <b:if cond='data:post.dateHeader'><data:post.dateHeader/><b:else/><data:post.timestamp/></b:if>
+                        </div>
+                      </div>
+                    </div>
+                    <span class='pill-tag' id='js-read-time'>3 min read</span>
+                  </div>
+
+                  <div class='article-content' id='js-article-body'>
+                    <data:post.body/>
+                  </div>
+
+                  <div class='article-tags'>
+                    <div class='labels-cloud'>
+                      <b:if cond='data:post.labels'>
+                        <b:loop values='data:post.labels' var='label'>
+                          <a class='pill-tag' expr:href='data:label.url'>#<data:label.name/></a>
+                        </b:loop>
+                      </b:if>
+                    </div>
+                    <button class='copy-share-btn' id='js-copy-link-btn' type='button'>Copy article link</button>
+                  </div>
+                </article>
+
+                <!-- ADSTERRA NATIVE BANNER BELOW ARTICLE -->
+                <div class='ad-native-box'>
+                  <div style='margin-bottom: 10px;'>
+                    <span class='ad-label'>Recommended Stories &amp; Sponsors</span>
+                  </div>
+                  <script async='async' data-cfasync='false' fetchpriority='high' src='https://dcengg.org/21/22d026b959cff969b45b6b6e610972ad'></script>
+                  <div id='container-22d026b959cff969b45b6b6e610972ad'></div>
+                </div>
+
+                <!-- NEXT / PREV LINKS -->
+                <div class='pager-bar'>
+                  <b:if cond='data:newerPageUrl'>
+                    <a class='pager-btn' expr:href='data:newerPageUrl'>← Newer Article</a>
+                  <b:else/>
+                    <span></span>
+                  </b:if>
+                  <b:if cond='data:olderPageUrl'>
+                    <a class='pager-btn' expr:href='data:olderPageUrl'>Older Article →</a>
+                  </b:if>
+                </div>
+
+                <!-- NATIVE BLOGGER COMMENTS -->
+                <b:if cond='data:post.allowComments'>
+                  <section class='comments-wrap' id='comments'>
+                    <h3>Discussion</h3>
+                    <b:if cond='data:post.commentHtml'>
+                      <data:post.commentHtml/>
+                    </b:if>
+                    <b:if cond='data:post.embedCommentForm'>
+                      <iframe allowtransparency='allowtransparency' class='blogger-iframe-colorize blogger-comment-from-post' expr:src='data:post.commentFormIframeSrc' frameborder='0' height='260px' id='comment-editor' name='comment-editor' width='100%'></iframe>
+                    <b:elseif cond='data:post.allowComments'/>
+                      <a class='pager-btn' expr:href='data:post.addCommentUrl'>Post a Comment</a>
+                    </b:if>
+                  </section>
+                </b:if>
+              </b:loop>
+
+            <!-- HOMEPAGE / FEED CARDS -->
+            <b:else/>
+              <div class='posts-grid'>
+                <b:loop values='data:posts' var='post'>
+                  <article class='post-card'>
+                    <a class='post-thumb' expr:href='data:post.url'>
+                      <b:if cond='data:post.firstImageUrl'>
+                        <img expr:alt='data:post.title' expr:src='data:post.firstImageUrl' loading='lazy'/>
+                      <b:elseif cond='data:post.thumbnailUrl'/>
+                        <img expr:alt='data:post.title' expr:src='data:post.thumbnailUrl' loading='lazy'/>
+                      <b:else/>
+                        <div class='post-thumb-fallback'>
+                          <span><data:post.title/></span>
+                        </div>
+                      </b:if>
+                    </a>
+
+                    <div class='post-card-body'>
+                      <div class='post-meta-row'>
+                        <b:if cond='data:post.labels'>
+                          <b:loop values='data:post.labels' var='label'>
+                            <a class='pill-tag' expr:href='data:label.url'><data:label.name/></a>
+                          </b:loop>
+                        </b:if>
+                        <span><b:if cond='data:post.dateHeader'><data:post.dateHeader/><b:else/><data:post.timestamp/></b:if></span>
+                      </div>
+
+                      <h2 class='post-card-title'>
+                        <a expr:href='data:post.url'><data:post.title/></a>
+                      </h2>
+
+                      <p class='post-card-excerpt'>
+                        <data:post.snippet/>
+                      </p>
+
+                      <div class='post-card-footer'>
+                        <span style='color: var(--muted); font-weight: 500;'>By <data:post.author/></span>
+                        <a class='read-link' expr:href='data:post.url'>Read article →</a>
+                      </div>
+                    </div>
+                  </article>
+                </b:loop>
+              </div>
+
+              <!-- ADSTERRA NATIVE BANNER BELOW FEED -->
+              <div class='ad-native-box'>
+                <div style='margin-bottom: 10px;'>
+                  <span class='ad-label'>Sponsored Recommendations</span>
+                </div>
+                <script async='async' data-cfasync='false' fetchpriority='high' src='https://dcengg.org/21/22d026b959cff969b45b6b6e610972ad'></script>
+                <div id='container-22d026b959cff969b45b6b6e610972ad'></div>
+              </div>
+
+              <!-- PAGINATION -->
+              <div class='pager-bar'>
+                <b:if cond='data:newerPageUrl'>
+                  <a class='pager-btn' expr:href='data:newerPageUrl'>← Newer Posts</a>
+                <b:else/>
+                  <span></span>
+                </b:if>
+                <b:if cond='data:olderPageUrl'>
+                  <a class='pager-btn' expr:href='data:olderPageUrl'>Older Posts →</a>
+                </b:if>
+              </div>
+            </b:if>
+          </b:includable>
+        </b:widget>
+      </b:section>
+    </main>
+
+    <!-- RIGHT STICKY SIDEBAR -->
+    <aside class='sidebar'>
+      <!-- ADSTERRA 300x250 SIDEBAR AD -->
+      <div class='sidebar-card ad-box-300'>
+        <span class='ad-label'>Sponsored</span>
+        <script type='text/javascript'>
+        //<![CDATA[
+        atOptions = {
+          'key' : '351acf1b8b6853e6758a7fac443e42df',
+          'format' : 'iframe',
+          'height' : 250,
+          'width' : 300,
+          'params' : {}
+        };
+        //]]>
+        </script>
+        <script data-cfasync='false' src='https://dcengg.org/22/351acf1b8b6853e6758a7fac443e42df' type='text/javascript'></script>
+      </div>
+
+      <!-- SIDEBAR BLOGGER WIDGETS (POPULAR + LABELS) -->
+      <b:section class='sidebar' id='sidebar' showaddelement='yes'>
+        <b:widget id='PopularPosts1' locked='false' title='Popular Reads' type='PopularPosts' version='1'>
+          <b:includable id='main'>
+            <b:if cond='data:posts'>
+              <div class='sidebar-card'>
+                <h3 class='sidebar-card-title'><data:title/></h3>
+                <div class='popular-list'>
+                  <b:loop values='data:posts' var='post'>
+                    <a class='popular-item' expr:href='data:post.href'>
+                      <b:if cond='data:post.thumbnail'>
+                        <img expr:alt='data:post.title' expr:src='data:post.thumbnail'/>
+                      </b:if>
+                      <span class='popular-item-title'><data:post.title/></span>
+                    </a>
+                  </b:loop>
+                </div>
+              </div>
+            </b:if>
+          </b:includable>
+        </b:widget>
+
+        <b:widget id='Label1' locked='false' title='Explore Topics' type='Label' version='1'>
+          <b:includable id='main'>
+            <b:if cond='data:labels'>
+              <div class='sidebar-card' id='topics'>
+                <h3 class='sidebar-card-title'><data:title/></h3>
+                <div class='labels-cloud'>
+                  <b:loop values='data:labels' var='label'>
+                    <a class='label-chip' expr:href='data:label.url'>
+                      <span><data:label.name/></span>
+                      <span style='color: var(--muted); font-size: 0.72rem;'><data:label.count/></span>
+                    </a>
+                  </b:loop>
+                </div>
+              </div>
+            </b:if>
+          </b:includable>
+        </b:widget>
+      </b:section>
+    </aside>
+  </div>
+
+  <!-- MINIMAL FOOTER -->
+  <b:section class='navbar' id='navbar' maxwidgets='1' showaddelement='no'>
+    <b:widget id='Navbar1' locked='true' title='Navbar' type='Navbar' version='1'>
+      <b:includable id='main'/>
+    </b:widget>
+  </b:section>
+  <footer class='site-footer'>
+    <div class='container footer-inner'>
+      <div>
+        <strong><data:blog.title/></strong> · Minimal Editorial Edition
+      </div>
+      <div style='display: flex; gap: 16px; align-items: center;'>
+        <b:section class='footer' id='footer' maxwidgets='1' showaddelement='no'>
+          <b:widget id='Attribution1' locked='true' title='' type='Attribution' version='1'>
+            <b:includable id='main'>
+              <span>Powered by Blogger</span>
+            </b:includable>
+          </b:widget>
+        </b:section>
+        <a expr:href='data:blog.homepageUrl'>Home</a>
+        <a href='/feeds/posts/default'>RSS</a>
+        <a href='#top' onclick='window.scrollTo({top:0,behavior:&quot;smooth&quot;});return false;'>Back to top ↑</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- INTERACTION SCRIPTS: LIGHT/DARK TOGGLE, READING TIME, PROGRESS BAR & COPY LINK -->
+  <script type='text/javascript'>
+  //<![CDATA[
+  (function () {
+    var btn = document.getElementById('theme-toggle-btn');
+    var label = document.getElementById('theme-toggle-label');
+    var icon = document.getElementById('theme-toggle-icon');
+
+    function syncBtn() {
+      var mode = document.documentElement.getAttribute('data-theme') || 'light';
+      if (label) label.textContent = mode === 'dark' ? 'Dark' : 'Light';
+      if (icon) icon.textContent = mode === 'dark' ? '☾' : '☀';
+    }
+    syncBtn();
+
+    if (btn) {
+      btn.addEventListener('click', function () {
+        var cur = document.documentElement.getAttribute('data-theme') || 'light';
+        var next = cur === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        try { localStorage.setItem('ayushhere_theme', next); } catch (e) {}
+        syncBtn();
+      });
+    }
+
+    var bodyEl = document.getElementById('js-article-body');
+    var rtEl = document.getElementById('js-read-time');
+    if (bodyEl && rtEl) {
+      var words = (bodyEl.innerText || bodyEl.textContent || '').trim().split(/\s+/).filter(Boolean).length;
+      var mins = Math.max(1, Math.round(words / 200));
+      rtEl.textContent = mins + ' min read · ' + words + ' words';
+    }
+
+    var copyBtn = document.getElementById('js-copy-link-btn');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', function () {
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(window.location.href).then(function () {
+            copyBtn.textContent = 'Link copied ✓';
+            setTimeout(function () { copyBtn.textContent = 'Copy article link'; }, 2000);
+          });
+        }
+      });
+    }
+
+    var bar = document.getElementById('reading-progress');
+    if (bar && bodyEl) {
+      window.addEventListener('scroll', function () {
+        var docH = document.documentElement.scrollHeight - window.innerHeight;
+        if (docH > 0) {
+          var pct = Math.min(100, Math.max(0, (window.scrollY / docH) * 100));
+          bar.style.width = pct + '%';
+        }
+      }, { passive: true });
+    }
+  })();
+  //]]>
+  </script>
+
+  <!-- Social Bar omitted intentionally because it triggered fake CAPTCHA overlays -->
+</body>
+</html>

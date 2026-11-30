@@ -1,0 +1,229 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-obsidian: #09090B;
+  --surface-card: #121218;
+  --surface-elevated: #181822;
+  --border-subtle: #2B2B36;
+  --volt-yellow: #FFD21F;
+  --cyber-cyan: #22D3EE;
+  --acid-mint: #4ADE80;
+  --coral-orange: #FF5E3A;
+}
+
+body {
+  background-color: var(--bg-obsidian);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+  color: #FAFAFA;
+  font-family: 'Inter', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  letter-spacing: -0.025em;
+}
+
+/* ================= MODERN DARK NEO-BRUTALIST SURFACES ================= */
+.nb-card {
+  background-color: #121218;
+  border: 2px solid #2B2B36;
+  border-radius: 10px;
+  box-shadow: 4px 4px 0px #000000;
+  transition: transform 0.14s cubic-bezier(0.2, 0, 0, 1),
+              box-shadow 0.14s cubic-bezier(0.2, 0, 0, 1),
+              border-color 0.14s ease;
+}
+
+.nb-card:hover {
+  transform: translate(-2px, -2px);
+  border-color: #FFD21F;
+  box-shadow: 6px 6px 0px #FFD21F;
+}
+
+.nb-card-cyan:hover {
+  border-color: #22D3EE;
+  box-shadow: 6px 6px 0px #22D3EE;
+}
+
+.nb-card-static {
+  background-color: #121218;
+  border: 2px solid #2B2B36;
+  border-radius: 10px;
+  box-shadow: 4px 4px 0px #000000;
+}
+
+.nb-card-accent {
+  background-color: #15151E;
+  border: 2px solid #FAFAFA;
+  border-radius: 12px;
+  box-shadow: 6px 6px 0px #FFD21F;
+}
+
+/* ================= TACTILE NEO-BRUTALIST BUTTONS ================= */
+.nb-btn-yellow {
+  background-color: #FFD21F;
+  color: #09090B;
+  border: 2px solid #FAFAFA;
+  border-radius: 8px;
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-weight: 800;
+  box-shadow: 4px 4px 0px #FAFAFA;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.1s ease;
+}
+
+.nb-btn-yellow:hover:not(:disabled) {
+  background-color: #FFE04D;
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0px #FAFAFA;
+}
+
+.nb-btn-yellow:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0px #FAFAFA;
+}
+
+.nb-btn-cyan {
+  background-color: #22D3EE;
+  color: #09090B;
+  border: 2px solid #FAFAFA;
+  border-radius: 8px;
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-weight: 800;
+  box-shadow: 4px 4px 0px #FAFAFA;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.nb-btn-cyan:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0px #FAFAFA;
+}
+
+.nb-btn-cyan:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0px #FAFAFA;
+}
+
+.nb-btn-dark {
+  background-color: #181822;
+  color: #FAFAFA;
+  border: 2px solid #FAFAFA;
+  border-radius: 8px;
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-weight: 700;
+  box-shadow: 4px 4px 0px #2B2B36;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, border-color 0.1s ease;
+}
+
+.nb-btn-dark:hover:not(:disabled) {
+  border-color: #FFD21F;
+  box-shadow: 5px 5px 0px #FFD21F;
+  transform: translate(-1px, -1px);
+}
+
+.nb-btn-dark:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px #FFD21F;
+}
+
+/* ================= INPUTS & TAGS ================= */
+.nb-input {
+  background-color: #0D0D12;
+  color: #FAFAFA;
+  border: 2px solid #2B2B36;
+  border-radius: 8px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.nb-input:focus {
+  outline: none;
+  border-color: #FFD21F;
+  box-shadow: 3px 3px 0px #FFD21F;
+}
+
+input[type="file"]::file-selector-button {
+  background-color: #FFD21F;
+  color: #09090B;
+  border: 1.5px solid #FAFAFA;
+  border-radius: 5px;
+  padding: 4px 10px;
+  margin-right: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+input[type="file"]::file-selector-button:hover {
+  background-color: #FFE04D;
+}
+
+.nb-pill {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border: 1.5px solid #2B2B36;
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+
+/* Backwards utility aliases for smooth refactoring */
+.glass-panel {
+  background-color: #121218;
+  border: 2px solid #2B2B36;
+  border-radius: 10px;
+  box-shadow: 4px 4px 0px #000000;
+}
+
+.btn-electric,
+.btn-electric-glow {
+  background-color: #FFD21F;
+  color: #09090B;
+  border: 2px solid #FAFAFA;
+  border-radius: 8px;
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-weight: 800;
+  box-shadow: 3px 3px 0px #FAFAFA;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.btn-electric:hover,
+.btn-electric-glow:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0px #FAFAFA;
+}
+
+.btn-glass {
+  background-color: #181822;
+  color: #FAFAFA;
+  border: 2px solid #2B2B36;
+  border-radius: 8px;
+  font-weight: 700;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn-glass:hover {
+  border-color: #FAFAFA;
+  box-shadow: 3px 3px 0px #FFD21F;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #09090B;
+}
+::-webkit-scrollbar-thumb {
+  background: #2B2B36;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #FFD21F;
+}
