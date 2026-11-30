@@ -27,11 +27,10 @@ const GEMINI_MODEL_KEY = 'alphapost_gemini_model';
 const GEMINI_MODELS_CACHE_KEY = 'alphapost_gemini_models_cache';
 
 export const DEFAULT_GEMINI_MODELS: GeminiModelInfo[] = [
+  { id: 'gemini-3.8-flash', displayName: 'Gemini 3.8 Flash' },
+  { id: 'gemini-3.8-pro', displayName: 'Gemini 3.8 Pro' },
   { id: 'gemini-2.5-pro', displayName: 'Gemini 2.5 Pro' },
-  { id: 'gemini-2.5-flash', displayName: 'Gemini 2.5 Flash' },
   { id: 'gemini-2.0-flash', displayName: 'Gemini 2.0 Flash' },
-  { id: 'gemini-1.5-pro', displayName: 'Gemini 1.5 Pro' },
-  { id: 'gemini-1.5-flash', displayName: 'Gemini 1.5 Flash' },
 ];
 
 export const getGeminiKey = (overrideKey?: string): string => {
@@ -43,7 +42,11 @@ export const getGeminiKey = (overrideKey?: string): string => {
 };
 
 export const getGeminiModel = (): string => {
-  return (localStorage.getItem(GEMINI_MODEL_KEY) || 'gemini-2.5-flash').trim();
+  const saved = (localStorage.getItem(GEMINI_MODEL_KEY) || '').trim();
+  if (!saved || saved === 'gemini-2.5-flash' || saved === 'gemini-1.5-flash') {
+    return 'gemini-3.8-flash';
+  }
+  return saved;
 };
 
 export const setGeminiModel = (modelId: string): void => {
@@ -141,24 +144,39 @@ export const generateRawWithGemini = async (
     });
   }
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${apiKey}`;
+  const callModel = async (targetModel: string) => {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(targetModel)}:generateContent?key=${apiKey}`;
+    return fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts }],
+        generationConfig: {
+          temperature: options?.temperature ?? 0.7,
+          topP: 0.95,
+          maxOutputTokens: 4096,
+        },
+      }),
+    });
+  };
 
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts }],
-      generationConfig: {
-        temperature: options?.temperature ?? 0.7,
-        topP: 0.95,
-        maxOutputTokens: 4096,
-      },
-    }),
-  });
+  let response = await callModel(modelId);
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.error?.message || `Gemini API error: ${response.statusText}`);
+    const msg = errorData.error?.message || `Gemini API error: ${response.statusText}`;
+    if (
+      modelId !== 'gemini-3.8-flash' &&
+      (msg.includes('no longer available') || msg.includes('not found') || response.status === 404)
+    ) {
+      response = await callModel('gemini-3.8-flash');
+      if (response.ok) {
+        setGeminiModel('gemini-3.8-flash');
+        const fallbackData = await response.json();
+        return fallbackData.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      }
+    }
+    throw new Error(msg);
   }
 
   const data = await response.json();
