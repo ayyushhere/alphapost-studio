@@ -401,9 +401,30 @@ export const BloggerStudio: React.FC = () => {
           </div>
 
           <div className="md:col-span-3">
-            <label className="font-mono text-[10px] uppercase font-bold text-[#A1A1AA] block mb-1">
-              Google OAuth Token (For Auto-Post)
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="font-mono text-[10px] uppercase font-bold text-[#A1A1AA]">
+                Google OAuth Token (For Auto-Post)
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  const cid =
+                    (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID ||
+                    '1055808231986-88lsetk754pm8km4oupie9t6jv3sjbt3.apps.googleusercontent.com';
+                  const redirectUri = `${window.location.origin}/dashboard/accounts`;
+                  const authUrl =
+                    `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(cid)}` +
+                    `&redirect_uri=${encodeURIComponent(redirectUri)}` +
+                    `&response_type=token` +
+                    `&scope=${encodeURIComponent('https://www.googleapis.com/auth/blogger')}` +
+                    `&prompt=select_account`;
+                  window.open(authUrl, 'blogger_google_oauth', 'width=520,height=640');
+                }}
+                className="font-mono text-[10px] font-bold text-[#FFD21F] hover:underline"
+              >
+                Sign in with Google →
+              </button>
+            </div>
             <input
               type="password"
               placeholder="ya29.a0..."
