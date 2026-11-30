@@ -100,7 +100,70 @@ export const BloggerStudio: React.FC = () => {
     setBskyHandle(creds.bluesky.handle || '');
     setBskyAppPassword(creds.bluesky.appPassword || '');
     setAutomations(loadBloggerAutomations());
+
+    const onMsg = async (e: MessageEvent) => {
+      if (e.origin === window.location.origin && e.data?.type === 'BLOGGER_OAUTH_TOKEN' && e.data.token) {
+        const token = e.data.token as string;
+        setAccessToken(token);
+        setIsConnectingSite(true);
+        setSiteStatus({ ok: true, msg: 'Google signed in! Loading your Blogger blogs...' });
+        try {
+          const res = await fetch('https://www.googleapis.com/blogger/v3/users/self/blogs', {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data?.error?.message || 'Failed to load Blogger blogs');
+          const items = (data.items || []) as any[];
+          if (items.length === 0) {
+            setSiteStatus({ ok: false, msg: 'No Blogger blogs found on this Google account.' });
+            return;
+          }
+          const mapped: SavedBloggerSite[] = items.map((b) => ({
+            blogId: b.id,
+            name: b.name,
+            url: b.url,
+            apiKey: '',
+            accessToken: token,
+            postsCount: b.posts?.totalItems ?? 0,
+            addedAt: new Date().toISOString(),
+          }));
+          const existingCreds = loadCredentials();
+          const merged = [...mapped, ...(existingCreds.bloggerSites || []).filter((s) => !mapped.some((m) => m.blogId === s.blogId))];
+          setSavedSites(merged);
+          setActiveBlogId(mapped[0].blogId);
+          existingCreds.bloggerSites = merged;
+          existingCreds.blogger = { blogId: mapped[0].blogId, apiKey: existingCreds.blogger.apiKey || '', accessToken: token };
+          saveCredentials(existingCreds);
+          setSiteStatus({
+            ok: true,
+            msg: `Connected ${mapped.length} Blogger site${mapped.length > 1 ? 's' : ''} (${mapped[0].name})! Click "Create automation" below to start.`,
+            url: mapped[0].url,
+          });
+          confetti({ particleCount: 35, spread: 55, origin: { y: 0.6 } });
+        } catch (err: any) {
+          setSiteStatus({ ok: false, msg: err.message || 'Failed to connect Blogger.' });
+        } finally {
+          setIsConnectingSite(false);
+        }
+      }
+    };
+    window.addEventListener('message', onMsg);
+    return () => window.removeEventListener('message', onMsg);
   }, [searchParams]);
+
+  const launchBloggerGoogleLogin = () => {
+    const cid =
+      (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID ||
+      '1055808231986-88lsetk754pm8km4oupie9t6jv3sjbt3.apps.googleusercontent.com';
+    const redirectUri = `${window.location.origin}/dashboard/accounts`;
+    const authUrl =
+      `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(cid)}` +
+      `&redirect_uri=${encodeURIComponent(redirectUri)}` +
+      `&response_type=token` +
+      `&scope=${encodeURIComponent('https://www.googleapis.com/auth/blogger')}` +
+      `&prompt=select_account`;
+    window.open(authUrl, 'blogger_google_oauth', 'width=520,height=640');
+  };
 
   const activeSite = savedSites.find((s) => s.blogId === activeBlogId) || savedSites[0];
 
@@ -372,75 +435,36 @@ export const BloggerStudio: React.FC = () => {
           </a>
         </div>
 
-        {/* Connect Blog Website Form */}
-        <form onSubmit={handleAddWebsite} className="pt-3 border-t-2 border-[#2B2B36] grid grid-cols-1 md:grid-cols-12 gap-3">
-          <div className="md:col-span-4">
-            <label className="font-mono text-[10px] uppercase font-bold text-[#FFD21F] block mb-1">
-              Add Blog Website URL or Blog ID *
-            </label>
-            <input
-              type="text"
-              placeholder="https://blogger.googleblog.com or Blog ID"
-              value={siteInput}
-              onChange={(e) => setSiteInput(e.target.value)}
-              className="nb-input w-full px-3 py-2 text-xs font-mono"
-            />
+        {/* 1-Click Google Login to Connect Blogger */}
+        <div className="pt-3 border-t-2 border-[#2B2B36] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-xs text-[#A1A1AA]">
+            Sign in with your Google account to automatically import your Blogger websites and enable auto-posting.
           </div>
-
-          <div className="md:col-span-3">
-            <label className="font-mono text-[10px] uppercase font-bold text-[#A1A1AA] block mb-1">
-              Blogger API v3 Key (Optional)
-            </label>
-            <input
-              type="password"
-              placeholder="AIzaSy... (blank = public JSONP)"
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              className="nb-input w-full px-3 py-2 text-xs font-mono"
-            />
-          </div>
-
-          <div className="md:col-span-3">
-            <div className="flex items-center justify-between mb-1">
-              <label className="font-mono text-[10px] uppercase font-bold text-[#A1A1AA]">
-                Google OAuth Token (For Auto-Post)
-              </label>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={launchBloggerGoogleLogin}
+              disabled={isConnectingSite}
+              className="nb-btn-yellow px-5 py-2.5 text-xs flex items-center justify-center gap-2"
+            >
+              {isConnectingSite ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+              <span>Sign in with Google (Connect Blogger)</span>
+            </button>
+            {savedSites.length > 0 && (
               <button
                 type="button"
                 onClick={() => {
-                  const cid =
-                    (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID ||
-                    '1055808231986-88lsetk754pm8km4oupie9t6jv3sjbt3.apps.googleusercontent.com';
-                  const redirectUri = `${window.location.origin}/dashboard/accounts`;
-                  const authUrl =
-                    `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(cid)}` +
-                    `&redirect_uri=${encodeURIComponent(redirectUri)}` +
-                    `&response_type=token` +
-                    `&scope=${encodeURIComponent('https://www.googleapis.com/auth/blogger')}` +
-                    `&prompt=select_account`;
-                  window.open(authUrl, 'blogger_google_oauth', 'width=520,height=640');
+                  setModalTargetBlogId(savedSites[0].blogId);
+                  setIsModalOpen(true);
                 }}
-                className="font-mono text-[10px] font-bold text-[#FFD21F] hover:underline"
+                className="nb-btn-dark px-4 py-2.5 text-xs flex items-center gap-1.5 border-[#FFD21F] text-[#FFD21F]"
               >
-                Sign in with Google →
+                <Zap className="w-3.5 h-3.5" />
+                <span>+ Create Automation</span>
               </button>
-            </div>
-            <input
-              type="password"
-              placeholder="ya29.a0..."
-              value={accessToken}
-              onChange={(e) => setAccessToken(e.target.value)}
-              className="nb-input w-full px-3 py-2 text-xs font-mono"
-            />
+            )}
           </div>
-
-          <div className="md:col-span-2 flex items-end">
-            <button type="submit" disabled={isConnectingSite} className="nb-btn-yellow w-full py-2 text-xs flex items-center justify-center gap-1">
-              {isConnectingSite ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
-              <span>Add Website</span>
-            </button>
-          </div>
-        </form>
+        </div>
 
         {siteStatus && (
           <div
@@ -489,11 +513,19 @@ export const BloggerStudio: React.FC = () => {
             <h2 className="font-display text-lg font-extrabold text-[#FAFAFA]">Your blogs</h2>
 
             {savedSites.length === 0 ? (
-              <div className="nb-card-static p-8 text-center space-y-2">
-                <p className="font-display text-base font-bold text-[#FAFAFA]">No blog websites added yet</p>
-                <p className="text-xs text-[#A1A1AA]">
-                  Enter your Blogger URL above (e.g. <code className="font-mono text-[#FFD21F]">https://blogger.googleblog.com</code>) and click <strong>Add Website</strong>.
+              <div className="nb-card-static p-8 text-center space-y-4">
+                <p className="font-display text-base font-bold text-[#FAFAFA]">No Blogger websites connected yet</p>
+                <p className="text-xs text-[#A1A1AA] max-w-md mx-auto">
+                  Click <strong>Sign in with Google</strong> below to connect your Blogger account. Once connected, click <strong>Create automation</strong> on your blog card to schedule AI posts.
                 </p>
+                <button
+                  type="button"
+                  onClick={launchBloggerGoogleLogin}
+                  className="nb-btn-yellow px-6 py-2.5 text-xs inline-flex items-center gap-2"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Sign in with Google (Connect Blogger)</span>
+                </button>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -567,7 +599,7 @@ export const BloggerStudio: React.FC = () => {
               </div>
             )}
 
-            {/* Free Unlimited BYOK Meter (Replaces AlphaPost paywall upsell!) */}
+            {/* Free Unlimited BYOK Meter (Replaces AlphaStudio paywall upsell!) */}
             <div className="p-4 rounded-xl bg-[#121218] border-2 border-[#FFD21F] shadow-[4px_4px_0px_#FFD21F] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-lg bg-[#FFD21F] border-2 border-[#FAFAFA] flex items-center justify-center text-[#09090B] shrink-0">
