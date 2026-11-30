@@ -297,20 +297,39 @@ export const BloggerStudio: React.FC = () => {
       const h1OrH2 = html.match(/<h[12][^>]*>(.*?)<\/h[12]>/i)?.[1]?.replace(/<[^>]+>/g, '') || effectivePrompt;
 
       let titlePicUrl: string | undefined;
+      let finalHtml = html;
       if (rule.makeTitlePicture) {
+        const siteLabel = targetSite?.url.replace(/^https?:\/\//, '').slice(0, 32) || rule.blogName;
         titlePicUrl = await renderGraphicCardToDataUrl({
           width: 1200,
           height: 675,
           badgeText: rule.category,
           headline: h1OrH2.slice(0, 85),
-          footerText: targetSite?.url.replace(/^https?:\/\//, '').slice(0, 32) || rule.blogName,
+          footerText: siteLabel,
           accentColor: '#FFD21F',
         });
-      }
 
-      const finalHtml = titlePicUrl
-        ? `<div style="margin-bottom:20px;"><img src="${titlePicUrl}" alt="${h1OrH2.replace(/"/g, '&quot;')}" style="width:100%;max-width:1200px;border-radius:12px;" /></div>\n${html}`
-        : html;
+        finalHtml = `<div style="margin-bottom:20px;"><img src="${titlePicUrl}" alt="${h1OrH2.replace(/"/g, '&quot;')}" style="width:100%;max-width:1200px;border-radius:12px;" /></div>\n${finalHtml}`;
+
+        // Generate up to 2 extra in-article images matching the blog's <h2> section headings
+        const h2Matches = [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/gi)].slice(0, 2);
+        const sectionAccents = ['#22D3EE', '#4ADE80'];
+        for (let i = 0; i < h2Matches.length; i++) {
+          const fullTag = h2Matches[i][0];
+          const headingText = h2Matches[i][1].replace(/<[^>]+>/g, '').trim();
+          if (!headingText) continue;
+          const secImg = await renderGraphicCardToDataUrl({
+            width: 1200,
+            height: 675,
+            badgeText: `Key Point ${i + 1}`,
+            headline: headingText.slice(0, 85),
+            footerText: siteLabel,
+            accentColor: sectionAccents[i % sectionAccents.length],
+          });
+          const imgBlock = `${fullTag}\n<div style="margin:16px 0;"><img src="${secImg}" alt="${headingText.replace(/"/g, '&quot;')}" style="width:100%;max-width:1200px;border-radius:12px;" /></div>`;
+          finalHtml = finalHtml.replace(fullTag, imgBlock);
+        }
+      }
 
       const pubRes = await publishToBlogger({
         blogId: rule.blogId,
