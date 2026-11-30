@@ -51,7 +51,8 @@ STRICT RULES:
 2. Format exclusively in clean HTML markup (<h2>, <h3>, <p>, <ul>, <li> tags).
 3. Include an executive summary blockquote and a 3-question FAQ section.`;
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`;
+  const geminiModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${GEMINI_API_KEY}`;
   const res = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

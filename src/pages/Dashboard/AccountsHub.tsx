@@ -13,13 +13,22 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { loadCredentials, saveCredentials, AppCredentials } from '../../services/storageService';
-import { generateRawWithGemini } from '../../services/geminiService';
+import {
+  generateRawWithGemini,
+  fetchAvailableGeminiModels,
+  getCachedGeminiModels,
+  getGeminiModel,
+  setGeminiModel,
+  GeminiModelInfo,
+} from '../../services/geminiService';
 import { testBloggerConnection } from '../../services/bloggerService';
 import { testWordPressConnection } from '../../services/wordpressService';
 import { postToTelegram, publishToBluesky } from '../../services/socialService';
 
 export const AccountsHub: React.FC = () => {
   const [geminiKey, setGeminiKey] = useState('');
+  const [geminiModels, setGeminiModels] = useState<GeminiModelInfo[]>(() => getCachedGeminiModels());
+  const [selectedGeminiModel, setSelectedGeminiModel] = useState(() => getGeminiModel());
   const [bloggerBlogId, setBloggerBlogId] = useState('');
   const [bloggerApiKey, setBloggerApiKey] = useState('');
   const [bloggerAccessToken, setBloggerAccessToken] = useState('');
@@ -73,6 +82,7 @@ export const AccountsHub: React.FC = () => {
       pinterest: { accessToken: pinToken, boardId: pinBoardId },
     };
     saveCredentials(creds);
+    setGeminiModel(selectedGeminiModel);
     localStorage.setItem('omnipost_backend_url', backendUrl.trim());
     setIsSaved(true);
     setTimeout(() => setIsSaved(false), 2000);
@@ -117,7 +127,7 @@ export const AccountsHub: React.FC = () => {
         {/* Gemini */}
         <div className="nb-card-static p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="font-display text-sm font-extrabold text-[#FAFAFA]">Google Gemini 1.5 Flash</span>
+            <span className="font-display text-sm font-extrabold text-[#FAFAFA]">Google Gemini AI (Pro &amp; Flash)</span>
             <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="font-mono text-[11px] text-[#FFD21F] flex items-center gap-1 hover:underline">
               Get Free Key <ExternalLink className="w-3 h-3" />
             </a>
@@ -126,13 +136,46 @@ export const AccountsHub: React.FC = () => {
             <input type="password" placeholder="AIzaSy..." value={geminiKey} onChange={(e) => setGeminiKey(e.target.value)} className="nb-input flex-1 px-3 py-2 text-xs font-mono" />
             <button
               onClick={() => runTest('gemini', async () => {
-                await generateRawWithGemini('Say OK', { apiKey: geminiKey });
-                return 'Gemini 1.5 Flash Active (1,500 RPD Free)!';
+                const models = await fetchAvailableGeminiModels(geminiKey);
+                setGeminiModels(models);
+                if (!models.some((m) => m.id === selectedGeminiModel)) {
+                  setSelectedGeminiModel(models[0].id);
+                  setGeminiModel(models[0].id);
+                }
+                return `Fetched ${models.length} Gemini models (${models.filter((m) => m.id.includes('pro')).length} Pro available)!`;
+              })}
+              className="nb-btn-cyan text-xs px-3 py-2 flex items-center gap-1"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${testing === 'gemini' ? 'animate-spin' : ''}`} /> Fetch Models
+            </button>
+            <button
+              onClick={() => runTest('gemini', async () => {
+                await generateRawWithGemini('Say OK', { apiKey: geminiKey, model: selectedGeminiModel });
+                return `${selectedGeminiModel} Active!`;
               })}
               className="nb-btn-dark text-xs px-3 py-2 flex items-center gap-1"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${testing === 'gemini' ? 'animate-spin' : ''}`} /> Test
             </button>
+          </div>
+          <div className="space-y-1">
+            <label className="block font-mono text-[11px] text-[#A1A1AA]">
+              Active Model ({geminiModels.length} loaded — used across all tools)
+            </label>
+            <select
+              value={selectedGeminiModel}
+              onChange={(e) => {
+                setSelectedGeminiModel(e.target.value);
+                setGeminiModel(e.target.value);
+              }}
+              className="nb-input w-full px-3 py-2 text-xs font-mono"
+            >
+              {geminiModels.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.displayName} ({m.id})
+                </option>
+              ))}
+            </select>
           </div>
           {statusMap.gemini && (
             <div className={`text-xs font-mono flex items-center gap-1.5 ${statusMap.gemini.ok ? 'text-[#4ADE80]' : 'text-[#FF5E3A]'}`}>

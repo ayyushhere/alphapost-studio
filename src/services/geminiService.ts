@@ -15,6 +15,25 @@ export interface GeminiGenerateOptions {
   imageBase64?: { mimeType: string; data: string };
 }
 
+export interface GeminiModelInfo {
+  id: string;
+  displayName: string;
+  description?: string;
+  inputTokenLimit?: number;
+  outputTokenLimit?: number;
+}
+
+const GEMINI_MODEL_KEY = 'alphapost_gemini_model';
+const GEMINI_MODELS_CACHE_KEY = 'alphapost_gemini_models_cache';
+
+export const DEFAULT_GEMINI_MODELS: GeminiModelInfo[] = [
+  { id: 'gemini-2.5-pro', displayName: 'Gemini 2.5 Pro' },
+  { id: 'gemini-2.5-flash', displayName: 'Gemini 2.5 Flash' },
+  { id: 'gemini-2.0-flash', displayName: 'Gemini 2.0 Flash' },
+  { id: 'gemini-1.5-pro', displayName: 'Gemini 1.5 Pro' },
+  { id: 'gemini-1.5-flash', displayName: 'Gemini 1.5 Flash' },
+];
+
 export const getGeminiKey = (overrideKey?: string): string => {
   return (
     overrideKey ||
@@ -23,15 +42,95 @@ export const getGeminiKey = (overrideKey?: string): string => {
   ).trim();
 };
 
+export const getGeminiModel = (): string => {
+  return (localStorage.getItem(GEMINI_MODEL_KEY) || 'gemini-2.5-flash').trim();
+};
+
+export const setGeminiModel = (modelId: string): void => {
+  if (modelId.trim()) {
+    localStorage.setItem(GEMINI_MODEL_KEY, modelId.trim());
+  }
+};
+
+export const getCachedGeminiModels = (): GeminiModelInfo[] => {
+  try {
+    const raw = localStorage.getItem(GEMINI_MODELS_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {
+    // ignore cache parse errors
+  }
+  return DEFAULT_GEMINI_MODELS;
+};
+
+export const fetchAvailableGeminiModels = async (overrideKey?: string): Promise<GeminiModelInfo[]> => {
+  const apiKey = getGeminiKey(overrideKey);
+  if (!apiKey) {
+    throw new Error('Please enter your Google Gemini API Key first.');
+  }
+
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}&pageSize=100`
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || `Failed to fetch Gemini models (${res.status})`);
+  }
+
+  const data = await res.json();
+  const rawModels: any[] = Array.isArray(data.models) ? data.models : [];
+
+  const usable: GeminiModelInfo[] = rawModels
+    .filter(
+      (m) =>
+        typeof m.name === 'string' &&
+        m.name.includes('gemini') &&
+        Array.isArray(m.supportedGenerationMethods) &&
+        m.supportedGenerationMethods.includes('generateContent')
+    )
+    .map((m) => ({
+      id: m.name.replace(/^models\//, ''),
+      displayName: m.displayName || m.name.replace(/^models\//, ''),
+      description: m.description,
+      inputTokenLimit: m.inputTokenLimit,
+      outputTokenLimit: m.outputTokenLimit,
+    }))
+    .sort((a, b) => {
+      // Prioritize Pro & newest versions at the top
+      const score = (id: string) => {
+        let s = 0;
+        if (id.includes('3')) s += 400;
+        else if (id.includes('2.5')) s += 300;
+        else if (id.includes('2.0')) s += 200;
+        else if (id.includes('1.5')) s += 100;
+        if (id.includes('pro')) s += 50;
+        if (id.includes('flash')) s += 20;
+        if (id.includes('exp') || id.includes('preview')) s -= 5;
+        return s;
+      };
+      return score(b.id) - score(a.id);
+    });
+
+  if (usable.length === 0) {
+    throw new Error('No generateContent-compatible Gemini models were returned for this key.');
+  }
+
+  localStorage.setItem(GEMINI_MODELS_CACHE_KEY, JSON.stringify(usable));
+  return usable;
+};
+
 export const generateRawWithGemini = async (
   prompt: string,
-  options?: { apiKey?: string; imageBase64?: { mimeType: string; data: string }; temperature?: number }
+  options?: { apiKey?: string; model?: string; imageBase64?: { mimeType: string; data: string }; temperature?: number }
 ): Promise<string> => {
   const apiKey = getGeminiKey(options?.apiKey);
   if (!apiKey) {
     throw new Error('Google Gemini API Key is missing. Please add your free key in Studio → Accounts.');
   }
 
+  const modelId = (options?.model || getGeminiModel()).replace(/^models\//, '');
   const parts: any[] = [{ text: prompt }];
   if (options?.imageBase64) {
     parts.push({
@@ -42,7 +141,7 @@ export const generateRawWithGemini = async (
     });
   }
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${apiKey}`;
 
   const response = await fetch(endpoint, {
     method: 'POST',
