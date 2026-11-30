@@ -39,6 +39,8 @@ import { AeoChecker } from './pages/Dashboard/AeoChecker';
 import { EmulatorFreeStudio } from './pages/Dashboard/EmulatorFreeStudio';
 import { CronScheduler } from './pages/Dashboard/CronScheduler';
 import { AccountsHub } from './pages/Dashboard/AccountsHub';
+import { BillingStudio } from './pages/Dashboard/BillingStudio';
+import { AdminPanel } from './pages/Dashboard/AdminPanel';
 
 const ScrollToTop: React.FC = () => {
   const { pathname } = useLocation();
@@ -136,6 +138,8 @@ export const App: React.FC = () => {
           <Route path="emulator" element={<EmulatorFreeStudio />} />
           <Route path="cron" element={<CronScheduler />} />
           <Route path="accounts" element={<AccountsHub />} />
+          <Route path="billing" element={<BillingStudio />} />
+          <Route path="admin" element={<AdminPanel />} />
 
           {/* Legacy route aliases */}
           <Route path="shorts" element={<ShortsVideoStudio mode="shorts-clipper" />} />

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -9,8 +9,16 @@ import {
   X,
   Menu,
   Globe,
+  Crown,
+  Shield,
 } from 'lucide-react';
 import { TOOL_CATEGORIES, TOOLS_DATA } from '../../data/toolsData';
+import {
+  getCurrentUser,
+  refreshUserProfile,
+  logoutUser,
+  AuthUser,
+} from '../../services/authService';
 
 export const DashboardLayout: React.FC = () => {
   const location = useLocation();
@@ -18,9 +26,21 @@ export const DashboardLayout: React.FC = () => {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(() => getCurrentUser());
+
+  useEffect(() => {
+    refreshUserProfile().then((u) => setUser(u));
+    const sync = () => setUser(getCurrentUser());
+    window.addEventListener('alphapost-auth-changed', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('alphapost-auth-changed', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem('alphapost_user');
+    logoutUser();
     navigate('/login');
   };
 
@@ -40,7 +60,7 @@ export const DashboardLayout: React.FC = () => {
           </div>
           <div>
             <span className="font-display text-lg font-extrabold text-[#FAFAFA] block leading-none">
-              AlphaPost
+              AlphaStudio
             </span>
             <span className="font-mono text-[9px] text-[#4ADE80] uppercase">28 FREE TOOLS</span>
           </div>
@@ -83,6 +103,37 @@ export const DashboardLayout: React.FC = () => {
           >
             <Key className="w-4 h-4" /> BYOK API Accounts
           </Link>
+
+          <Link
+            to="/dashboard/billing"
+            onClick={() => setMobileOpen(false)}
+            className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold border-2 transition-all ${
+              location.pathname === '/dashboard/billing'
+                ? 'bg-[#FFD21F] text-[#09090B] border-[#FAFAFA]'
+                : 'border-transparent text-[#FFD21F] hover:bg-[#181822]'
+            }`}
+          >
+            <span className="flex items-center gap-2.5">
+              <Crown className="w-4 h-4" /> {user?.plan === 'pro' ? 'Pro Plan' : 'Upgrade Pro'}
+            </span>
+            <span className="font-mono text-[10px]">
+              {user?.plan === 'pro' ? '∞' : `${user?.postsUsed ?? 0}/${user?.freePostLimit ?? 20}`}
+            </span>
+          </Link>
+
+          {user?.role === 'admin' && (
+            <Link
+              to="/dashboard/admin"
+              onClick={() => setMobileOpen(false)}
+              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-bold border-2 transition-all ${
+                location.pathname === '/dashboard/admin'
+                  ? 'bg-[#22D3EE] text-[#09090B] border-[#FAFAFA]'
+                  : 'border-transparent text-[#22D3EE] hover:bg-[#181822]'
+              }`}
+            >
+              <Shield className="w-4 h-4" /> Admin Panel
+            </Link>
+          )}
         </div>
 
         {/* All 7 Tool Suites Direct Navigation */}
@@ -199,6 +250,28 @@ export const DashboardLayout: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <Link
+              to="/dashboard/billing"
+              className="nb-btn-dark text-xs px-3 py-1.5 flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <Crown className="w-3.5 h-3.5 text-[#FFD21F]" />
+              <span>
+                {user?.plan === 'pro'
+                  ? 'PRO'
+                  : `${user?.postsUsed ?? Number(localStorage.getItem('alphapost_guest_posts_used') || '0')}/${user?.freePostLimit ?? 20} Free`}
+              </span>
+            </Link>
+            {user ? (
+              user.role === 'admin' && (
+                <Link to="/dashboard/admin" className="nb-btn-cyan text-xs px-3 py-1.5 whitespace-nowrap">
+                  Admin
+                </Link>
+              )
+            ) : (
+              <Link to="/login" className="nb-btn-dark text-xs px-3 py-1.5 whitespace-nowrap">
+                Login
+              </Link>
+            )}
             <button
               onClick={() => setIsSearchOpen(true)}
               className="nb-btn-dark text-xs px-3 py-1.5 flex items-center gap-1.5 whitespace-nowrap"
@@ -226,7 +299,7 @@ export const DashboardLayout: React.FC = () => {
               <input
                 type="text"
                 autoFocus
-                placeholder="Search any of 28 AlphaPost tools..."
+                placeholder="Search any of 28 AlphaStudio tools..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="flex-1 bg-transparent text-sm text-[#FAFAFA] focus:outline-none"

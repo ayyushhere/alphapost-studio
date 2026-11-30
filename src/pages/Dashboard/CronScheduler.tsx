@@ -12,7 +12,7 @@ export const CronScheduler: React.FC = () => {
   const [isRunningTest, setIsRunningTest] = useState(false);
   const [testLogs, setTestLogs] = useState<string[]>([]);
 
-  const githubWorkflowYaml = `name: AlphaPost 24/7 Automated Publisher (alphapost-cron)
+  const githubWorkflowYaml = `name: AlphaStudio 24/7 Automated Publisher (alphapost-cron)
 on:
   schedule:
     # Runs every ${intervalHours} hours (GitHub gives 2,000 free Linux minutes/month)
@@ -62,7 +62,7 @@ jobs:
     setIsRunningTest(true);
     const firstTopic = topicQueue.split('\n')[0] || 'Zero-Cost Automation';
     setTestLogs([
-      `[${new Date().toLocaleTimeString()}] Booting AlphaPost BYOK cron runner...`,
+      `[${new Date().toLocaleTimeString()}] Booting AlphaStudio BYOK cron runner...`,
       `[${new Date().toLocaleTimeString()}] Queued topic: "${firstTopic}"`,
     ]);
 

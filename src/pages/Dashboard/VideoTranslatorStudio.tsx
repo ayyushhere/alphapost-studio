@@ -10,7 +10,7 @@ const FORTY_LANGUAGES = [
   'Telugu', 'Marathi', 'Punjabi', 'Ukrainian', 'Romanian', 'Czech', 'Greek',
   'Hungarian', 'Swedish', 'Norwegian', 'Danish', 'Finnish', 'Hebrew', 'Nepali',
   'Sinhala', 'Burmese', 'English',
-]; // 40 languages matching AlphaPost Video Translator
+]; // 40 languages matching AlphaStudio Video Translator
 
 export const VideoTranslatorStudio: React.FC = () => {
   const [targetLang, setTargetLang] = useState('Spanish');

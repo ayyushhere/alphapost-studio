@@ -20,7 +20,7 @@ const PROMPT_PRESETS = [
   'Gold Foil Emerald Nail Art', 'Healthy High-Protein Bento Box', 'Modern Minimalist Home Office',
   'Cherry Red Glossy Stiletto Nails', 'Bohemian Bedroom Lantern Lighting', 'Clean Pantry Jar Organization',
   'Marble Countertop Vanity Styling', 'Velvet Cat-Eye Manicure', 'brutalist Industrial Loft Bookshelf',
-]; // 18 presets matching AlphaPost Pinterest Prompts
+]; // 18 presets matching AlphaStudio Pinterest Prompts
 
 export const PinterestStudio: React.FC<PinterestStudioProps> = ({ initialTab = 'auto-pin' }) => {
   const [tab, setTab] = useState<PinterestTab>(initialTab);

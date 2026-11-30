@@ -7,7 +7,7 @@ import { generateRawWithGemini } from '../../services/geminiService';
 export const VoiceMakerStudio: React.FC = () => {
   const navigate = useNavigate();
   const [text, setText] = useState(
-    'Welcome to AlphaPost Voice Maker. Every script synthesizes cleanly right on your own device with zero monthly fees.'
+    'Welcome to AlphaStudio Voice Maker. Every script synthesizes cleanly right on your own device with zero monthly fees.'
   );
   const [voiceMode, setVoiceMode] = useState<'local-unlimited' | 'gemini-annotated'>('local-unlimited');
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);

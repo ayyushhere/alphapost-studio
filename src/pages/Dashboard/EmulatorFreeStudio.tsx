@@ -18,7 +18,7 @@ export const EmulatorFreeStudio: React.FC = () => {
   const [newProxy, setNewProxy] = useState('');
   const [copiedPs, setCopiedPs] = useState(false);
 
-  const generatedPowerShell = `# AlphaPost Emulator Free - Official Google Android SDK Launcher
+  const generatedPowerShell = `# AlphaStudio Emulator Free - Official Google Android SDK Launcher
 # Requires official Android Command Line Tools (sdkmanager, avdmanager, emulator)
 
 # 1. Verify Virtualization (VT-x / AMD-V) before boot

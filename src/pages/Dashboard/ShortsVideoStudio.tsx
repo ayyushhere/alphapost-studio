@@ -944,7 +944,7 @@ export const ShortsVideoStudio: React.FC<ShortsVideoStudioProps> = ({ mode = 'ai
     const sampleLine =
       engine === 'gemini'
         ? `This is the Gemini voice preview for ${selectedCategory}. Clean pacing, studio tone.`
-        : `This is AlphaPost Voices free narrator—zero limit, running right on your browser in ${language}.`;
+        : `This is AlphaStudio Voices free narrator—zero limit, running right on your browser in ${language}.`;
 
     window.speechSynthesis?.cancel();
     const utt = new SpeechSynthesisUtterance(sampleLine);
@@ -1075,14 +1075,14 @@ Return ONLY valid JSON:
         }
       }
 
-      // AlphaPost Voices Free Unlimited fallback (works with 0 API key!)
+      // AlphaStudio Voices Free Unlimited fallback (works with 0 API key!)
       const built = buildOfflineStoryboard(subject, lengthSec, addHashtags);
       setScenes(built.scenes);
       setHashtags(built.hashtags);
       setHasGeneratedVideo(true);
       setCurrentSceneIdx(0);
       transitionStartRef.current = Date.now();
-      setStatusMessage('Ready! Built locally with AlphaPost Voices (Free, no limit).');
+      setStatusMessage('Ready! Built locally with AlphaStudio Voices (Free, no limit).');
       confetti({ particleCount: 45, spread: 60, origin: { y: 0.6 } });
     } catch (err: any) {
       const built = buildOfflineStoryboard(subject, lengthSec, addHashtags);
@@ -1475,7 +1475,7 @@ Return ONLY valid JSON:
                   <h3 className="text-sm font-extrabold text-white">Voice and length</h3>
                 </div>
 
-                {/* Gemini voice vs AlphaPost Voices cards */}
+                {/* Gemini voice vs AlphaStudio Voices cards */}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div
                     role="button"
@@ -1535,7 +1535,7 @@ Return ONLY valid JSON:
                     }`}
                   >
                     <div>
-                      <p className="text-sm font-extrabold">AlphaPost Voices</p>
+                      <p className="text-sm font-extrabold">AlphaStudio Voices</p>
                       <p
                         className={`text-[11px] font-medium ${
                           voiceEngine === 'alphapost' ? 'text-[#09090B]/80' : 'text-[#A1A1AA]'
@@ -1758,7 +1758,7 @@ Return ONLY valid JSON:
             <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-[#FFD21F] bg-[#FFD21F]/10 px-4 py-3 text-xs text-[#FDE68A]">
               <span className="flex items-center gap-2 font-medium">
                 <Key className="h-4 w-4 shrink-0 text-[#FFD21F]" />
-                Gemini voice &amp; AI stories can use your free Gemini key — or switch to AlphaPost Voices (Free, no limit).{' '}
+                Gemini voice &amp; AI stories can use your free Gemini key — or switch to AlphaStudio Voices (Free, no limit).{' '}
                 <Link to="/dashboard/accounts" className="font-extrabold text-[#FFD21F] underline">
                   Add it in the Accounts section.
                 </Link>
@@ -1797,7 +1797,7 @@ Return ONLY valid JSON:
                       . The story and the voice need it.
                     </p>
                     <p className="mt-1 font-normal text-[#FECACA]">
-                      Or switch voice engine to <strong className="text-[#22D3EE]">AlphaPost Voices (Free, no limit)</strong> to render locally without any key.
+                      Or switch voice engine to <strong className="text-[#22D3EE]">AlphaStudio Voices (Free, no limit)</strong> to render locally without any key.
                     </p>
                   </div>
                 </div>

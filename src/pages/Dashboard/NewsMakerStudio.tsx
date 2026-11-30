@@ -16,12 +16,12 @@ const NEWS_CATEGORIES = [
   'Streaming', 'Food & Recipes', 'Travel', 'Real Estate', 'Education', 'Jobs & Careers',
   'Personal Finance', 'Marketing', 'SEO', 'E-Commerce', 'Fashion', 'Lifestyle',
   'Photography', 'Design', 'Pets & Animals', 'Gardening', 'Parenting', 'Odd News',
-]; // 44 categories matching AlphaPost News Maker
+]; // 44 categories matching AlphaStudio News Maker
 
 const NEWS_LANGUAGES = [
   'English', 'Urdu', 'Hindi', 'Bangla', 'Arabic', 'Spanish', 'French', 'German',
   'Portuguese', 'Indonesian', 'Turkish', 'Italian', 'Russian', 'Japanese', 'Korean', 'Vietnamese',
-]; // 16 languages matching AlphaPost News Maker
+]; // 16 languages matching AlphaStudio News Maker
 
 export const NewsMakerStudio: React.FC = () => {
   const [category, setCategory] = useState('Artificial Intelligence');

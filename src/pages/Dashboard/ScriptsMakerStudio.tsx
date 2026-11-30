@@ -97,7 +97,7 @@ Output ONLY raw JSON (no code fences) with:
     const win = window.open('', '_blank');
     if (!win) return;
     win.document.write(`
-      <html><head><title>AlphaPost Script - ${topic || 'Video Script'}</title>
+      <html><head><title>AlphaStudio Script - ${topic || 'Video Script'}</title>
       <style>body{font-family:sans-serif;padding:40px;max-width:800px;margin:auto;}h1{border-bottom:2px solid #000;padding-bottom:8px;}.scene{margin:18px 0;padding:14px;border:1px solid #ccc;border-radius:6px;}.prompt{color:#555;font-family:monospace;font-size:12px;margin-top:6px;}</style>
       </head><body>
       <h1>${topic || 'Viral Script'} (${duration})</h1>
@@ -243,7 +243,7 @@ Output ONLY raw JSON (no code fences) with:
             </div>
           </div>
 
-          {/* Pipeline Handoff Footer matching AlphaPost */}
+          {/* Pipeline Handoff Footer matching AlphaStudio */}
           <div className="pt-3 border-t-2 border-[#2B2B36] flex flex-wrap gap-3 justify-end">
             <button onClick={() => savePipelineAndGo('/dashboard/voice-maker')} className="nb-btn-cyan text-xs px-4 py-2.5 flex items-center gap-1.5">
               <Mic className="w-3.5 h-3.5" /> Send to Voice Maker →

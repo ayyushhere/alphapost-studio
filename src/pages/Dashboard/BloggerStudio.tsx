@@ -27,6 +27,7 @@ import {
   BloggerPostSummary,
 } from '../../services/bloggerService';
 import { generateWithGemini, generateRawWithGemini } from '../../services/geminiService';
+import { consumePostQuota } from '../../services/authService';
 import { testBlueskyConnection, publishToBluesky } from '../../services/socialService';
 import { renderGraphicCardToDataUrl, downloadDataUrl } from '../../services/canvasExportService';
 import {
@@ -265,6 +266,10 @@ export const BloggerStudio: React.FC = () => {
     setRunReport(null);
 
     try {
+      const quota = await consumePostQuota();
+      if (!quota.allowed) {
+        throw new Error(quota.message || 'Free 20-post quota reached. Upgrade to Pro in Studio → Upgrade Pro!');
+      }
       const freshCreds = loadCredentials();
       const targetSite =
         freshCreds.bloggerSites?.find((s) => s.blogId === rule.blogId) ||
