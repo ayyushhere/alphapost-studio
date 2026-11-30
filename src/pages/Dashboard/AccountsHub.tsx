@@ -137,15 +137,19 @@ export const AccountsHub: React.FC = () => {
   };
 
   const launchBloggerGoogleLogin = () => {
-    const cid = googleClientId.trim();
+    const cid =
+      (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID ||
+      '1055808231986-88lsetk754pm8km4oupie9t6jv3sjbt3.apps.googleusercontent.com';
     if (!cid) {
       setStatusMap((prev) => ({
         ...prev,
-        blogger: { ok: false, msg: 'Enter your Google OAuth Client ID first (or set VITE_GOOGLE_CLIENT_ID).' },
+        blogger: {
+          ok: false,
+          msg: 'Google Sign-In is not configured yet. Add VITE_GOOGLE_CLIENT_ID in Vercel / .env to enable 1-click Google login.',
+        },
       }));
       return;
     }
-    localStorage.setItem('alphapost_google_client_id', cid);
     const redirectUri = `${window.location.origin}/dashboard/accounts`;
     const authUrl =
       `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(cid)}` +
@@ -514,22 +518,13 @@ export const AccountsHub: React.FC = () => {
 
           {/* Direct Google OAuth Login for Blogger */}
           <div className="p-3 rounded-lg bg-[#0D0D12] border border-[#2B2B36] space-y-2">
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="text"
-                placeholder="Google OAuth Client ID (apps.googleusercontent.com)"
-                value={googleClientId}
-                onChange={(e) => setGoogleClientId(e.target.value)}
-                className="nb-input flex-1 px-2.5 py-1.5 text-xs font-mono"
-              />
-              <button
-                type="button"
-                onClick={launchBloggerGoogleLogin}
-                className="nb-btn-yellow text-xs px-3.5 py-1.5 flex items-center justify-center gap-1.5 shrink-0"
-              >
-                <span>Sign in with Google</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={launchBloggerGoogleLogin}
+              className="nb-btn-yellow w-full text-xs px-3.5 py-2 flex items-center justify-center gap-2"
+            >
+              <span>Sign in with Google (Connect Blogger)</span>
+            </button>
             {bloggerBlogs.length > 1 && (
               <select
                 value={bloggerBlogId}
