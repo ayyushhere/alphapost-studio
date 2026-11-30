@@ -8,7 +8,7 @@ export const getBackendBaseUrl = (): string => {
   return (
     localStorage.getItem('omnipost_backend_url') ||
     localStorage.getItem('alphapost_backend_url') ||
-    import.meta.env.VITE_API_URL ||
+    (import.meta as any).env?.VITE_API_URL ||
     'https://alphapost-backend.onrender.com'
   ).replace(/\/+$/, '');
 };
