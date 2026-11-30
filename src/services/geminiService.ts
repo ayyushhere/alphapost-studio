@@ -1,6 +1,6 @@
 /**
- * Google Gemini API Client (Text + Multimodal Vision)
- * Uses user's free BYOK key from Google AI Studio (15 RPM, 1,500 RPD at $0.00 cost).
+ * Google Gemini API Client (Multi-Key Vault + Per-Model Readiness + Auto-Failover)
+ * Uses user's free BYOK keys from Google AI Studio (aistudio.google.com/apikey) at $0.00 cost.
  */
 
 export interface GeminiGenerateOptions {
@@ -23,22 +23,40 @@ export interface GeminiModelInfo {
   outputTokenLimit?: number;
 }
 
+export interface GeminiKeyModelStatus extends GeminiModelInfo {
+  status: 'ready' | 'exhausted';
+}
+
+export interface SavedGeminiKeyEntry {
+  id: string;
+  apiKey: string;
+  maskedKey: string;
+  addedAt: string;
+  lastUsedAt: string | null;
+  postsToday: number;
+  lastResetDate: string;
+  models: GeminiKeyModelStatus[];
+}
+
 const GEMINI_MODEL_KEY = 'alphapost_gemini_model';
 const GEMINI_MODELS_CACHE_KEY = 'alphapost_gemini_models_cache';
+const GEMINI_KEYS_VAULT_KEY = 'alphapost_gemini_keys_vault';
 
 export const DEFAULT_GEMINI_MODELS: GeminiModelInfo[] = [
   { id: 'gemini-3.8-flash', displayName: 'Gemini 3.8 Flash' },
   { id: 'gemini-3.8-pro', displayName: 'Gemini 3.8 Pro' },
+  { id: 'gemini-3.7-flash', displayName: 'Gemini 3.7 Flash' },
+  { id: 'gemini-3.6-flash', displayName: 'Gemini 3.6 Flash' },
+  { id: 'gemini-3.5-flash', displayName: 'Gemini 3.5 Flash' },
   { id: 'gemini-2.5-pro', displayName: 'Gemini 2.5 Pro' },
-  { id: 'gemini-2.0-flash', displayName: 'Gemini 2.0 Flash' },
 ];
 
-export const getGeminiKey = (overrideKey?: string): string => {
-  return (
-    overrideKey ||
-    localStorage.getItem('alphapost_gemini_key') ||
-    ''
-  ).trim();
+const todayIsoDate = (): string => new Date().toISOString().slice(0, 10);
+
+export const maskGeminiKey = (rawKey: string): string => {
+  const k = rawKey.trim();
+  if (k.length <= 10) return `${k.slice(0, 3)}....${k.slice(-2)}`;
+  return `${k.slice(0, 6)}....${k.slice(-4)}`;
 };
 
 export const getGeminiModel = (): string => {
@@ -55,7 +73,70 @@ export const setGeminiModel = (modelId: string): void => {
   }
 };
 
+export const loadSavedGeminiKeys = (): SavedGeminiKeyEntry[] => {
+  const today = todayIsoDate();
+  try {
+    const raw = localStorage.getItem(GEMINI_KEYS_VAULT_KEY);
+    if (raw) {
+      const parsed: SavedGeminiKeyEntry[] = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.map((entry) => {
+          if (entry.lastResetDate !== today) {
+            return {
+              ...entry,
+              postsToday: 0,
+              lastResetDate: today,
+              models: (entry.models || []).map((m) => ({ ...m, status: 'ready' })),
+            };
+          }
+          return entry;
+        });
+      }
+    }
+  } catch {
+    // fall through
+  }
+
+  // Migrate legacy single key if present
+  const legacyKey = (localStorage.getItem('alphapost_gemini_key') || '').trim();
+  if (legacyKey) {
+    const migrated: SavedGeminiKeyEntry = {
+      id: `gkey-${Date.now()}`,
+      apiKey: legacyKey,
+      maskedKey: maskGeminiKey(legacyKey),
+      addedAt: new Date().toISOString(),
+      lastUsedAt: null,
+      postsToday: 0,
+      lastResetDate: today,
+      models: DEFAULT_GEMINI_MODELS.map((m) => ({ ...m, status: 'ready' })),
+    };
+    saveGeminiKeys([migrated]);
+    return [migrated];
+  }
+  return [];
+};
+
+export const saveGeminiKeys = (keys: SavedGeminiKeyEntry[]): void => {
+  localStorage.setItem(GEMINI_KEYS_VAULT_KEY, JSON.stringify(keys));
+  if (keys.length > 0) {
+    localStorage.setItem('alphapost_gemini_key', keys[0].apiKey);
+  } else {
+    localStorage.removeItem('alphapost_gemini_key');
+  }
+};
+
+export const getGeminiKey = (overrideKey?: string): string => {
+  if (overrideKey?.trim()) return overrideKey.trim();
+  const keys = loadSavedGeminiKeys();
+  if (keys.length > 0) return keys[0].apiKey;
+  return (localStorage.getItem('alphapost_gemini_key') || '').trim();
+};
+
 export const getCachedGeminiModels = (): GeminiModelInfo[] => {
+  const keys = loadSavedGeminiKeys();
+  if (keys.length > 0 && keys[0].models?.length > 0) {
+    return keys[0].models;
+  }
   try {
     const raw = localStorage.getItem(GEMINI_MODELS_CACHE_KEY);
     if (raw) {
@@ -63,7 +144,7 @@ export const getCachedGeminiModels = (): GeminiModelInfo[] => {
       if (Array.isArray(parsed) && parsed.length > 0) return parsed;
     }
   } catch {
-    // ignore cache parse errors
+    // ignore
   }
   return DEFAULT_GEMINI_MODELS;
 };
@@ -79,7 +160,7 @@ export const fetchAvailableGeminiModels = async (overrideKey?: string): Promise<
   );
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.error?.message || `Failed to fetch Gemini models (${res.status})`);
+    throw new Error(err.error?.message || `Failed to verify Gemini key (${res.status})`);
   }
 
   const data = await res.json();
@@ -89,9 +170,13 @@ export const fetchAvailableGeminiModels = async (overrideKey?: string): Promise<
     .filter(
       (m) =>
         typeof m.name === 'string' &&
-        m.name.includes('gemini') &&
+        (m.name.includes('gemini') || m.name.includes('gemma')) &&
         Array.isArray(m.supportedGenerationMethods) &&
-        m.supportedGenerationMethods.includes('generateContent')
+        m.supportedGenerationMethods.includes('generateContent') &&
+        !m.name.includes('embedding') &&
+        !m.name.includes('imagen') &&
+        !m.name.includes('tts') &&
+        !m.name.includes('robotics')
     )
     .map((m) => ({
       id: m.name.replace(/^models\//, ''),
@@ -101,15 +186,20 @@ export const fetchAvailableGeminiModels = async (overrideKey?: string): Promise<
       outputTokenLimit: m.outputTokenLimit,
     }))
     .sort((a, b) => {
-      // Prioritize Pro & newest versions at the top
       const score = (id: string) => {
         let s = 0;
-        if (id.includes('3')) s += 400;
+        if (id.includes('3.8')) s += 600;
+        else if (id.includes('3.7')) s += 550;
+        else if (id.includes('3.6')) s += 500;
+        else if (id.includes('3.5')) s += 450;
+        else if (id.includes('3')) s += 400;
         else if (id.includes('2.5')) s += 300;
         else if (id.includes('2.0')) s += 200;
         else if (id.includes('1.5')) s += 100;
         if (id.includes('pro')) s += 50;
-        if (id.includes('flash')) s += 20;
+        if (id.includes('flash') && !id.includes('lite')) s += 30;
+        if (id.includes('lite')) s += 15;
+        if (id.includes('latest')) s += 10;
         if (id.includes('exp') || id.includes('preview')) s -= 5;
         return s;
       };
@@ -124,16 +214,115 @@ export const fetchAvailableGeminiModels = async (overrideKey?: string): Promise<
   return usable;
 };
 
+export const addAndVerifyGeminiKeys = async (
+  rawInput: string
+): Promise<{ added: SavedGeminiKeyEntry[]; errors: string[] }> => {
+  const candidates = Array.from(
+    new Set(
+      rawInput
+        .split(/[\n,\s]+/)
+        .map((s) => s.trim())
+        .filter((s) => s.length >= 16)
+    )
+  );
+
+  if (candidates.length === 0) {
+    throw new Error('Paste at least one valid Google AI Studio key.');
+  }
+
+  const existing = loadSavedGeminiKeys();
+  const added: SavedGeminiKeyEntry[] = [];
+  const errors: string[] = [];
+  const today = todayIsoDate();
+
+  for (const apiKey of candidates) {
+    if (existing.some((k) => k.apiKey === apiKey) || added.some((k) => k.apiKey === apiKey)) {
+      errors.push(`${maskGeminiKey(apiKey)}: already saved`);
+      continue;
+    }
+    try {
+      const models = await fetchAvailableGeminiModels(apiKey);
+      added.push({
+        id: `gkey-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        apiKey,
+        maskedKey: maskGeminiKey(apiKey),
+        addedAt: new Date().toISOString(),
+        lastUsedAt: null,
+        postsToday: 0,
+        lastResetDate: today,
+        models: models.map((m) => ({ ...m, status: 'ready' })),
+      });
+    } catch (err: any) {
+      errors.push(`${maskGeminiKey(apiKey)}: ${err.message || 'Verification failed'}`);
+    }
+  }
+
+  if (added.length > 0) {
+    const merged = [...existing, ...added];
+    saveGeminiKeys(merged);
+  }
+  return { added, errors };
+};
+
+export const refreshGeminiKeyModels = async (keyId: string): Promise<SavedGeminiKeyEntry[]> => {
+  const keys = loadSavedGeminiKeys();
+  const target = keys.find((k) => k.id === keyId);
+  if (!target) return keys;
+  const models = await fetchAvailableGeminiModels(target.apiKey);
+  const updated = keys.map((k) =>
+    k.id === keyId
+      ? { ...k, models: models.map((m) => ({ ...m, status: 'ready' as const })) }
+      : k
+  );
+  saveGeminiKeys(updated);
+  return updated;
+};
+
+export const removeGeminiKey = (keyId: string): SavedGeminiKeyEntry[] => {
+  const next = loadSavedGeminiKeys().filter((k) => k.id !== keyId);
+  saveGeminiKeys(next);
+  return next;
+};
+
+export const getNextResetDisplay = (): string => {
+  const now = new Date();
+  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 8, 0, 0));
+  return next.toLocaleString(undefined, {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+};
+
 export const generateRawWithGemini = async (
   prompt: string,
   options?: { apiKey?: string; model?: string; imageBase64?: { mimeType: string; data: string }; temperature?: number }
 ): Promise<string> => {
-  const apiKey = getGeminiKey(options?.apiKey);
-  if (!apiKey) {
+  const vaultKeys = loadSavedGeminiKeys();
+  const overrideKey = options?.apiKey?.trim();
+  const keysToTry: SavedGeminiKeyEntry[] = overrideKey
+    ? [
+        {
+          id: 'override',
+          apiKey: overrideKey,
+          maskedKey: maskGeminiKey(overrideKey),
+          addedAt: new Date().toISOString(),
+          lastUsedAt: null,
+          postsToday: 0,
+          lastResetDate: todayIsoDate(),
+          models: [{ id: (options?.model || getGeminiModel()).replace(/^models\//, ''), displayName: options?.model || getGeminiModel(), status: 'ready' }],
+        },
+      ]
+    : vaultKeys;
+
+  if (keysToTry.length === 0) {
     throw new Error('Google Gemini API Key is missing. Please add your free key in Studio → Accounts.');
   }
 
-  const modelId = (options?.model || getGeminiModel()).replace(/^models\//, '');
+  const preferredModel = (options?.model || getGeminiModel()).replace(/^models\//, '');
   const parts: any[] = [{ text: prompt }];
   if (options?.imageBase64) {
     parts.push({
@@ -144,43 +333,74 @@ export const generateRawWithGemini = async (
     });
   }
 
-  const callModel = async (targetModel: string) => {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(targetModel)}:generateContent?key=${apiKey}`;
-    return fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts }],
-        generationConfig: {
-          temperature: options?.temperature ?? 0.7,
-          topP: 0.95,
-          maxOutputTokens: 4096,
-        },
-      }),
-    });
-  };
+  let lastError = 'Gemini generation failed';
 
-  let response = await callModel(modelId);
+  for (const keyEntry of keysToTry) {
+    const readyIds = keyEntry.models.filter((m) => m.status === 'ready').map((m) => m.id);
+    const candidateModels = Array.from(
+      new Set([preferredModel, 'gemini-3.8-flash', ...readyIds].filter(Boolean))
+    );
 
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    const msg = errorData.error?.message || `Gemini API error: ${response.statusText}`;
-    if (
-      modelId !== 'gemini-3.8-flash' &&
-      (msg.includes('no longer available') || msg.includes('not found') || response.status === 404)
-    ) {
-      response = await callModel('gemini-3.8-flash');
+    for (const modelId of candidateModels) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${keyEntry.apiKey}`;
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: {
+            temperature: options?.temperature ?? 0.7,
+            topP: 0.95,
+            maxOutputTokens: 4096,
+          },
+        }),
+      });
+
       if (response.ok) {
-        setGeminiModel('gemini-3.8-flash');
-        const fallbackData = await response.json();
-        return fallbackData.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const data = await response.json();
+        if (keyEntry.id !== 'override') {
+          const updatedVault = loadSavedGeminiKeys().map((k) =>
+            k.id === keyEntry.id
+              ? { ...k, lastUsedAt: new Date().toISOString(), postsToday: k.postsToday + 1 }
+              : k
+          );
+          saveGeminiKeys(updatedVault);
+        }
+        return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      }
+
+      const errorData = await response.json().catch(() => ({}));
+      const msg = errorData.error?.message || `Gemini API error: ${response.statusText}`;
+      lastError = msg;
+
+      const isModelQuotaOrUnavailable =
+        response.status === 429 ||
+        response.status === 404 ||
+        msg.toLowerCase().includes('quota') ||
+        msg.toLowerCase().includes('rate') ||
+        msg.toLowerCase().includes('no longer available') ||
+        msg.toLowerCase().includes('not found');
+
+      if (isModelQuotaOrUnavailable && keyEntry.id !== 'override') {
+        const updatedVault = loadSavedGeminiKeys().map((k) =>
+          k.id === keyEntry.id
+            ? {
+                ...k,
+                models: k.models.map((m) => (m.id === modelId ? { ...m, status: 'exhausted' as const } : m)),
+              }
+            : k
+        );
+        saveGeminiKeys(updatedVault);
+        continue;
+      }
+
+      if (!isModelQuotaOrUnavailable) {
+        throw new Error(msg);
       }
     }
-    throw new Error(msg);
   }
 
-  const data = await response.json();
-  return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  throw new Error(lastError);
 };
 
 export const generateWithGemini = async (options: GeminiGenerateOptions): Promise<string> => {

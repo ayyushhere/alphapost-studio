@@ -10,16 +10,22 @@ import {
   Globe,
   FileCode,
   Share2,
+  Plus,
+  Trash2,
+  Clock,
+  ShieldCheck,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { loadCredentials, saveCredentials, AppCredentials } from '../../services/storageService';
 import {
-  generateRawWithGemini,
-  fetchAvailableGeminiModels,
-  getCachedGeminiModels,
   getGeminiModel,
   setGeminiModel,
-  GeminiModelInfo,
+  loadSavedGeminiKeys,
+  addAndVerifyGeminiKeys,
+  refreshGeminiKeyModels,
+  removeGeminiKey,
+  getNextResetDisplay,
+  SavedGeminiKeyEntry,
 } from '../../services/geminiService';
 import { testBloggerConnection } from '../../services/bloggerService';
 import { testWordPressConnection } from '../../services/wordpressService';
@@ -27,8 +33,11 @@ import { postToTelegram, publishToBluesky } from '../../services/socialService';
 
 export const AccountsHub: React.FC = () => {
   const [geminiKey, setGeminiKey] = useState('');
-  const [geminiModels, setGeminiModels] = useState<GeminiModelInfo[]>(() => getCachedGeminiModels());
+  const [bulkKeysInput, setBulkKeysInput] = useState('');
+  const [savedGeminiKeys, setSavedGeminiKeys] = useState<SavedGeminiKeyEntry[]>(() => loadSavedGeminiKeys());
   const [selectedGeminiModel, setSelectedGeminiModel] = useState(() => getGeminiModel());
+  const [addingKeys, setAddingKeys] = useState(false);
+  const [checkingKeyId, setCheckingKeyId] = useState<string | null>(null);
   const [bloggerBlogId, setBloggerBlogId] = useState('');
   const [bloggerApiKey, setBloggerApiKey] = useState('');
   const [bloggerAccessToken, setBloggerAccessToken] = useState('');
@@ -123,67 +132,290 @@ export const AccountsHub: React.FC = () => {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Gemini */}
-        <div className="nb-card-static p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="font-display text-sm font-extrabold text-[#FAFAFA]">Google Gemini AI (Pro &amp; Flash)</span>
-            <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="font-mono text-[11px] text-[#FFD21F] flex items-center gap-1 hover:underline">
-              Get Free Key <ExternalLink className="w-3 h-3" />
-            </a>
-          </div>
-          <div className="flex gap-2">
-            <input type="password" placeholder="AIzaSy..." value={geminiKey} onChange={(e) => setGeminiKey(e.target.value)} className="nb-input flex-1 px-3 py-2 text-xs font-mono" />
-            <button
-              onClick={() => runTest('gemini', async () => {
-                const models = await fetchAvailableGeminiModels(geminiKey);
-                setGeminiModels(models);
-                if (!models.some((m) => m.id === selectedGeminiModel)) {
-                  setSelectedGeminiModel(models[0].id);
-                  setGeminiModel(models[0].id);
-                }
-                return `Fetched ${models.length} Gemini models (${models.filter((m) => m.id.includes('pro')).length} Pro available)!`;
-              })}
-              className="nb-btn-cyan text-xs px-3 py-2 flex items-center gap-1"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${testing === 'gemini' ? 'animate-spin' : ''}`} /> Fetch Models
-            </button>
-            <button
-              onClick={() => runTest('gemini', async () => {
-                await generateRawWithGemini('Say OK', { apiKey: geminiKey, model: selectedGeminiModel });
-                return `${selectedGeminiModel} Active!`;
-              })}
-              className="nb-btn-dark text-xs px-3 py-2 flex items-center gap-1"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${testing === 'gemini' ? 'animate-spin' : ''}`} /> Test
-            </button>
-          </div>
-          <div className="space-y-1">
-            <label className="block font-mono text-[11px] text-[#A1A1AA]">
-              Active Model ({geminiModels.length} loaded — used across all tools)
-            </label>
-            <select
-              value={selectedGeminiModel}
-              onChange={(e) => {
-                setSelectedGeminiModel(e.target.value);
-                setGeminiModel(e.target.value);
-              }}
-              className="nb-input w-full px-3 py-2 text-xs font-mono"
-            >
-              {geminiModels.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.displayName} ({m.id})
-                </option>
-              ))}
-            </select>
-          </div>
-          {statusMap.gemini && (
-            <div className={`text-xs font-mono flex items-center gap-1.5 ${statusMap.gemini.ok ? 'text-[#4ADE80]' : 'text-[#FF5E3A]'}`}>
-              {statusMap.gemini.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
-              <span>{statusMap.gemini.msg}</span>
+      {/* MULTI-KEY GEMINI VAULT & PER-MODEL READINESS GRID */}
+      <div className="space-y-5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          {/* Left: Add Keys & 1-2-3 Guide */}
+          <div className="lg:col-span-6 nb-card-static p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="font-display text-sm font-extrabold text-[#FAFAFA]">
+                Add Gemini API keys
+              </span>
+              <a
+                href="https://aistudio.google.com/apikey"
+                target="_blank"
+                rel="noreferrer"
+                className="font-mono text-[11px] text-[#FFD21F] flex items-center gap-1 hover:underline"
+              >
+                aistudio.google.com/apikey <ExternalLink className="w-3 h-3" />
+              </a>
             </div>
-          )}
+
+            <textarea
+              rows={3}
+              placeholder={"Paste one or more Gemini API keys (one per line):\nAIzaSy...\nAQ.Ab8..."}
+              value={bulkKeysInput}
+              onChange={(e) => setBulkKeysInput(e.target.value)}
+              className="nb-input w-full px-3 py-2.5 text-xs font-mono"
+            />
+            <p className="text-[11px] text-[#A1A1AA]">
+              You can paste several at once. Each one is tested with Google before it is saved.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                disabled={addingKeys}
+                onClick={async () => {
+                  setAddingKeys(true);
+                  setStatusMap((p) => ({ ...p, gemini: { ok: true, msg: 'Testing keys with Google AI Studio...' } }));
+                  try {
+                    const res = await addAndVerifyGeminiKeys(bulkKeysInput);
+                    const updated = loadSavedGeminiKeys();
+                    setSavedGeminiKeys(updated);
+                    if (updated[0]) setGeminiKey(updated[0].apiKey);
+                    if (res.added.length > 0) {
+                      setBulkKeysInput('');
+                      confetti({ particleCount: 40, spread: 55, origin: { y: 0.6 } });
+                    }
+                    const summary = [
+                      res.added.length > 0 ? `✓ Added ${res.added.length} verified key(s)` : '',
+                      res.errors.length > 0 ? res.errors.join(' | ') : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' — ');
+                    setStatusMap((p) => ({
+                      ...p,
+                      gemini: { ok: res.added.length > 0, msg: summary || 'No new keys added' },
+                    }));
+                  } catch (err: any) {
+                    setStatusMap((p) => ({
+                      ...p,
+                      gemini: { ok: false, msg: err.message || 'Key verification failed' },
+                    }));
+                  } finally {
+                    setAddingKeys(false);
+                  }
+                }}
+                className="nb-btn-yellow text-xs px-4 py-2.5 flex items-center gap-1.5"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{addingKeys ? 'Testing Keys...' : 'Add keys'}</span>
+              </button>
+
+              <div className="flex items-center gap-2 ml-auto">
+                <span className="font-mono text-[10px] uppercase text-[#A1A1AA]">Preferred:</span>
+                <select
+                  value={selectedGeminiModel}
+                  onChange={(e) => {
+                    setSelectedGeminiModel(e.target.value);
+                    setGeminiModel(e.target.value);
+                  }}
+                  className="nb-input px-2.5 py-1.5 text-[11px] font-mono"
+                >
+                  {(savedGeminiKeys[0]?.models || [
+                    { id: 'gemini-3.8-flash', displayName: 'Gemini 3.8 Flash' },
+                    { id: 'gemini-3.8-pro', displayName: 'Gemini 3.8 Pro' },
+                    { id: 'gemini-3.7-flash', displayName: 'Gemini 3.7 Flash' },
+                  ]).map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.displayName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {statusMap.gemini && (
+              <div
+                className={`text-xs font-mono flex items-center gap-1.5 ${
+                  statusMap.gemini.ok ? 'text-[#4ADE80]' : 'text-[#FF5E3A]'
+                }`}
+              >
+                {statusMap.gemini.ok ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>{statusMap.gemini.msg}</span>
+              </div>
+            )}
+
+            <div className="border-t border-[#2B2B36] pt-4 space-y-2.5">
+              <p className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-[#A1A1AA]">
+                GET A FREE KEY
+              </p>
+              <div className="space-y-2 text-xs text-[#D4D4D8]">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-5 h-5 rounded-md bg-[#FFD21F] text-[#09090B] font-mono text-[11px] font-extrabold flex items-center justify-center shrink-0">
+                    1
+                  </span>
+                  <span>Open aistudio.google.com/apikey and sign in with a Google account.</span>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <span className="w-5 h-5 rounded-md bg-[#FFD21F] text-[#09090B] font-mono text-[11px] font-extrabold flex items-center justify-center shrink-0">
+                    2
+                  </span>
+                  <span>Press Create API key and copy it.</span>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <span className="w-5 h-5 rounded-md bg-[#FFD21F] text-[#09090B] font-mono text-[11px] font-extrabold flex items-center justify-center shrink-0">
+                    3
+                  </span>
+                  <span>Paste it above. More keys from other Google accounts give you more free posts a day.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Right: How rotation works & Your keys stay safe */}
+          <div className="lg:col-span-6 space-y-5">
+            <div className="nb-card-static p-5 space-y-2.5">
+              <h3 className="font-display text-sm font-extrabold text-[#FAFAFA]">
+                Auto-Rotation &amp; Daily Limits
+              </h3>
+              <ul className="space-y-2 text-xs text-[#D4D4D8]">
+                <li className="flex items-start gap-2">
+                  <span className="text-[#FFD21F] font-bold">•</span>
+                  <span>When a model hits a rate limit, AlphaPost automatically tries the next Ready model.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-[#FFD21F] font-bold">•</span>
+                  <span>When every model on a key is used up, the next key takes over.</span>
+                </li>
+                <li className="flex items-start gap-2 text-[#FAFAFA] font-medium">
+                  <Clock className="w-4 h-4 text-[#FFD21F] shrink-0 mt-0.5" />
+                  <span>
+                    Google resets free limits every day. Next reset:{' '}
+                    <strong className="font-mono text-[#FFD21F]">{getNextResetDisplay()}</strong>
+                  </span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="nb-card-static p-5 space-y-2.5">
+              <h3 className="font-display text-sm font-extrabold text-[#FAFAFA] flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-[#FFD21F]" /> Your keys stay safe
+              </h3>
+              <ul className="space-y-2 text-xs text-[#A1A1AA]">
+                <li>• Saved locally in your browser Vault — never uploaded to third-party servers.</li>
+                <li>• Masked after saving (`AQ.Ab8....aMOQ`) so full keys are never shown on screen.</li>
+                <li>• Only used to write your own posts and videos, never shared.</li>
+                <li>• Remove a key and it is deleted at once.</li>
+              </ul>
+            </div>
+          </div>
         </div>
+
+        {/* Saved Keys & Per-Model Readiness Cards */}
+        {savedGeminiKeys.map((entry, idx) => {
+          const readyCount = entry.models.filter((m) => m.status === 'ready').length;
+          return (
+            <div key={entry.id} className="nb-card-static p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-lg bg-[#FFD21F] border-2 border-[#FAFAFA] flex items-center justify-center text-[#09090B]">
+                    <Key className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="font-display text-sm font-extrabold text-[#FAFAFA]">
+                        Key {idx + 1} · <span className="font-mono">{entry.maskedKey}</span>
+                      </span>
+                      <span className="rounded-full border border-[#4ADE80]/40 bg-[#4ADE80]/15 px-2.5 py-0.5 font-mono text-[10px] font-extrabold text-[#4ADE80]">
+                        {readyCount} models ready
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#A1A1AA] mt-0.5">
+                      Added {new Date(entry.addedAt).toLocaleDateString()} · last used{' '}
+                      {entry.lastUsedAt ? new Date(entry.lastUsedAt).toLocaleTimeString() : 'never'} ·{' '}
+                      {entry.postsToday} posts written today
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* 4-Column Per-Model Status Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {entry.models.map((m) => {
+                  const isPreferred = selectedGeminiModel === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedGeminiModel(m.id);
+                        setGeminiModel(m.id);
+                      }}
+                      className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-all ${
+                        isPreferred
+                          ? 'border-[#FFD21F] bg-[#FFD21F]/10'
+                          : 'border-[#2B2B36] bg-[#09090B] hover:border-[#FAFAFA]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`w-2 h-2 rounded-full shrink-0 ${
+                            m.status === 'ready' ? 'bg-[#4ADE80]' : 'bg-[#FF5E3A]'
+                          }`}
+                        />
+                        <span className="text-xs font-bold text-[#FAFAFA] truncate">
+                          {m.displayName}
+                        </span>
+                      </span>
+                      <span
+                        className={`font-mono text-[10px] shrink-0 ${
+                          m.status === 'ready' ? 'text-[#A1A1AA]' : 'text-[#FF5E3A]'
+                        }`}
+                      >
+                        {m.status === 'ready' ? 'Ready' : 'Exhausted'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={checkingKeyId === entry.id}
+                  onClick={async () => {
+                    setCheckingKeyId(entry.id);
+                    try {
+                      const next = await refreshGeminiKeyModels(entry.id);
+                      setSavedGeminiKeys(next);
+                    } catch (err: any) {
+                      setStatusMap((p) => ({
+                        ...p,
+                        gemini: { ok: false, msg: err.message || 'Model check failed' },
+                      }));
+                    } finally {
+                      setCheckingKeyId(null);
+                    }
+                  }}
+                  className="nb-btn-dark text-xs px-3.5 py-2 flex items-center gap-1.5"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${checkingKeyId === entry.id ? 'animate-spin' : ''}`} />
+                  Check models
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = removeGeminiKey(entry.id);
+                    setSavedGeminiKeys(next);
+                    setGeminiKey(next[0]?.apiKey || '');
+                  }}
+                  className="nb-btn-dark text-xs px-3.5 py-2 flex items-center gap-1.5 text-[#FCA5A5] hover:border-[#FF5E3A]"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> Remove
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
         {/* Blogger */}
         <div className="nb-card-static p-5 space-y-3">
