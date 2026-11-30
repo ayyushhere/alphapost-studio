@@ -66,48 +66,6 @@ export const Auth: React.FC = () => {
         (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID ||
         '1055808231986-88lsetk754pm8km4oupie9t6jv3sjbt3.apps.googleusercontent.com';
       setConfig({ ...cfg, googleClientId: resolvedClientId });
-      if (resolvedClientId) {
-        const scriptId = 'google-gsi-client';
-        const initGsi = () => {
-          if (window.google?.accounts?.id && googleBtnRef.current) {
-            window.google.accounts.id.initialize({
-              client_id: resolvedClientId,
-              callback: async (response: any) => {
-                if (!response?.credential) return;
-                setLoading(true);
-                setError('');
-                try {
-                  await loginWithGoogle({ idToken: response.credential });
-                  navigate('/dashboard');
-                } catch (err: any) {
-                  setError(err.message || 'Google sign-in failed');
-                } finally {
-                  setLoading(false);
-                }
-              },
-            });
-            googleBtnRef.current.innerHTML = '';
-            window.google.accounts.id.renderButton(googleBtnRef.current, {
-              theme: 'filled_black',
-              size: 'large',
-              width: 360,
-              text: isRegister ? 'signup_with' : 'signin_with',
-            });
-          }
-        };
-
-        if (!document.getElementById(scriptId)) {
-          const s = document.createElement('script');
-          s.id = scriptId;
-          s.src = 'https://accounts.google.com/gsi/client';
-          s.async = true;
-          s.defer = true;
-          s.onload = initGsi;
-          document.head.appendChild(s);
-        } else {
-          initGsi();
-        }
-      }
     });
     return () => window.removeEventListener('message', onMsg);
   }, [isRegister, navigate]);
@@ -227,9 +185,8 @@ export const Auth: React.FC = () => {
               </div>
             )}
 
-            {/* Google Login Section — always visible even if GSI script is blocked */}
-            <div className="mb-5 space-y-2.5">
-              {config.googleClientId && <div ref={googleBtnRef} className="flex justify-center" />}
+            {/* Google Login Section */}
+            <div className="mb-5">
               <button
                 type="button"
                 onClick={launchGoogleOAuthPopup}
