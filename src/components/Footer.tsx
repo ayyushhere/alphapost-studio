@@ -16,7 +16,7 @@ export const Footer: React.FC = () => {
               <div className="w-9 h-9 bg-[#FFD21F] border-2 border-[#FAFAFA] rounded-lg flex items-center justify-center font-display font-extrabold text-lg text-[#09090B]">
                 α
               </div>
-              <span className="font-display text-xl font-extrabold text-[#FAFAFA]">AlphaPost</span>
+              <span className="font-display text-xl font-extrabold text-[#FAFAFA]">AlphaStudio</span>
             </Link>
 
             <p className="text-xs text-[#A1A1AA] leading-relaxed">
@@ -87,15 +87,15 @@ export const Footer: React.FC = () => {
             </ul>
           </div>
 
-          {/* Column 5: AlphaPost & Setup Guides */}
+          {/* Column 5: AlphaStudio & Setup Guides */}
           <div>
             <h4 className="font-mono text-xs font-extrabold text-[#FAFAFA] uppercase tracking-wider mb-3">
-              AlphaPost &amp; Guides
+              AlphaStudio &amp; Guides
             </h4>
             <ul className="space-y-2 text-xs font-medium">
               <li><Link to="/community" className="hover:text-[#FAFAFA]">Community</Link></li>
               <li><Link to="/tools" className="hover:text-[#FAFAFA]">All 28 tools</Link></li>
-              <li><Link to="/videos" className="hover:text-[#FAFAFA]">AlphaPost TV Tutorials</Link></li>
+              <li><Link to="/videos" className="hover:text-[#FAFAFA]">AlphaStudio TV Tutorials</Link></li>
               <li><Link to="/gemini-setup" className="hover:text-[#FFD21F]">Gemini Setup ($1 Cap)</Link></li>
               <li><Link to="/github-setup" className="hover:text-[#FAFAFA]">GitHub Actions Cron</Link></li>
               <li><Link to="/blogger-setup" className="hover:text-[#FAFAFA]">Blogger API Setup</Link></li>
@@ -108,7 +108,7 @@ export const Footer: React.FC = () => {
         {/* Bottom Legal Row */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#71717A]">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="font-mono font-bold text-[#FAFAFA]">© 2026 AlphaPost · Free BYOK Clone</span>
+            <span className="font-mono font-bold text-[#FAFAFA]">© 2026 AlphaStudio · Free BYOK Clone</span>
             <span className="inline-flex items-center gap-1 font-mono text-[10px] px-2 py-0.5 rounded border border-[#2B2B36] bg-[#121218] text-[#4ADE80]">
               <ShieldCheck className="w-3 h-3" /> AES-256 Protected
             </span>

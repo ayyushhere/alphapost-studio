@@ -41,7 +41,7 @@ export const Community: React.FC = () => {
       category: newCategory,
       excerpt: newExcerpt,
       author: {
-        name: 'You (AlphaPost Member)',
+        name: 'You (AlphaStudio Member)',
         avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&h=100&fit=crop',
         badge: 'Member',
         tier: 'α Alpha',

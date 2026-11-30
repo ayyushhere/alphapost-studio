@@ -41,6 +41,10 @@ export const AccountsHub: React.FC = () => {
   const [bloggerBlogId, setBloggerBlogId] = useState('');
   const [bloggerApiKey, setBloggerApiKey] = useState('');
   const [bloggerAccessToken, setBloggerAccessToken] = useState('');
+  const [googleClientId, setGoogleClientId] = useState(
+    (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID || localStorage.getItem('alphapost_google_client_id') || ''
+  );
+  const [bloggerBlogs, setBloggerBlogs] = useState<{ id: string; name: string; url: string }[]>([]);
   const [wpUrl, setWpUrl] = useState('');
   const [wpUsername, setWpUsername] = useState('');
   const [wpAppPassword, setWpAppPassword] = useState('');
@@ -76,7 +80,81 @@ export const AccountsHub: React.FC = () => {
     setPinToken(c.pinterest.accessToken || '');
     setPinBoardId(c.pinterest.boardId || '');
     setBackendUrl(localStorage.getItem('omnipost_backend_url') || '');
+
+    // Handle Google OAuth redirect hash (#access_token=...) for Blogger
+    const hash = window.location.hash;
+    if (hash && hash.includes('access_token=')) {
+      const params = new URLSearchParams(hash.slice(1));
+      const token = params.get('access_token');
+      if (token) {
+        if (window.opener) {
+          window.opener.postMessage({ type: 'BLOGGER_OAUTH_TOKEN', token }, window.location.origin);
+          window.close();
+          return;
+        }
+        handleBloggerOAuthToken(token);
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+    }
+
+    const onMsg = (e: MessageEvent) => {
+      if (e.origin === window.location.origin && e.data?.type === 'BLOGGER_OAUTH_TOKEN' && e.data.token) {
+        handleBloggerOAuthToken(e.data.token);
+      }
+    };
+    window.addEventListener('message', onMsg);
+    return () => window.removeEventListener('message', onMsg);
   }, []);
+
+  const handleBloggerOAuthToken = async (token: string) => {
+    setBloggerAccessToken(token);
+    setStatusMap((prev) => ({ ...prev, blogger: { ok: true, msg: 'Google signed in! Fetching your Blogger blogs...' } }));
+    try {
+      const res = await fetch('https://www.googleapis.com/blogger/v3/users/self/blogs', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error?.message || 'Failed to fetch Blogger blogs');
+      const items = (data.items || []).map((b: any) => ({ id: b.id, name: b.name, url: b.url }));
+      setBloggerBlogs(items);
+      if (items.length > 0) {
+        setBloggerBlogId(items[0].id);
+        const existing = loadCredentials();
+        saveCredentials({
+          ...existing,
+          blogger: { blogId: items[0].id, apiKey: existing.blogger.apiKey || '', accessToken: token },
+        });
+        setStatusMap((prev) => ({
+          ...prev,
+          blogger: { ok: true, msg: `Connected "${items[0].name}" (${items.length} blog${items.length > 1 ? 's' : ''} found)` },
+        }));
+      } else {
+        setStatusMap((prev) => ({ ...prev, blogger: { ok: false, msg: 'No Blogger blogs found on this Google account.' } }));
+      }
+    } catch (err: any) {
+      setStatusMap((prev) => ({ ...prev, blogger: { ok: false, msg: err.message } }));
+    }
+  };
+
+  const launchBloggerGoogleLogin = () => {
+    const cid = googleClientId.trim();
+    if (!cid) {
+      setStatusMap((prev) => ({
+        ...prev,
+        blogger: { ok: false, msg: 'Enter your Google OAuth Client ID first (or set VITE_GOOGLE_CLIENT_ID).' },
+      }));
+      return;
+    }
+    localStorage.setItem('alphapost_google_client_id', cid);
+    const redirectUri = `${window.location.origin}/dashboard/accounts`;
+    const authUrl =
+      `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(cid)}` +
+      `&redirect_uri=${encodeURIComponent(redirectUri)}` +
+      `&response_type=token` +
+      `&scope=${encodeURIComponent('https://www.googleapis.com/auth/blogger')}` +
+      `&prompt=select_account`;
+    window.open(authUrl, 'blogger_google_oauth', 'width=520,height=640');
+  };
 
   const handleSaveAll = () => {
     const existing = loadCredentials();
@@ -277,7 +355,7 @@ export const AccountsHub: React.FC = () => {
               <ul className="space-y-2 text-xs text-[#D4D4D8]">
                 <li className="flex items-start gap-2">
                   <span className="text-[#FFD21F] font-bold">•</span>
-                  <span>When a model hits a rate limit, AlphaPost automatically tries the next Ready model.</span>
+                  <span>When a model hits a rate limit, AlphaStudio automatically tries the next Ready model.</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-[#FFD21F] font-bold">•</span>
@@ -433,6 +511,40 @@ export const AccountsHub: React.FC = () => {
               Test Connection
             </button>
           </div>
+
+          {/* Direct Google OAuth Login for Blogger */}
+          <div className="p-3 rounded-lg bg-[#0D0D12] border border-[#2B2B36] space-y-2">
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                placeholder="Google OAuth Client ID (apps.googleusercontent.com)"
+                value={googleClientId}
+                onChange={(e) => setGoogleClientId(e.target.value)}
+                className="nb-input flex-1 px-2.5 py-1.5 text-xs font-mono"
+              />
+              <button
+                type="button"
+                onClick={launchBloggerGoogleLogin}
+                className="nb-btn-yellow text-xs px-3.5 py-1.5 flex items-center justify-center gap-1.5 shrink-0"
+              >
+                <span>Sign in with Google</span>
+              </button>
+            </div>
+            {bloggerBlogs.length > 1 && (
+              <select
+                value={bloggerBlogId}
+                onChange={(e) => setBloggerBlogId(e.target.value)}
+                className="nb-input w-full px-2.5 py-1.5 text-xs font-mono"
+              >
+                {bloggerBlogs.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name} ({b.id})
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
           <div className="grid grid-cols-3 gap-2">
             <input type="text" placeholder="Blog ID" value={bloggerBlogId} onChange={(e) => setBloggerBlogId(e.target.value)} className="nb-input px-2.5 py-1.5 text-xs font-mono" />
             <input type="password" placeholder="API v3 Key" value={bloggerApiKey} onChange={(e) => setBloggerApiKey(e.target.value)} className="nb-input px-2.5 py-1.5 text-xs font-mono" />
@@ -473,7 +585,7 @@ export const AccountsHub: React.FC = () => {
             </span>
             <button
               onClick={() => runTest('tg', async () => {
-                await postToTelegram({ botToken: tgBotToken, chatId: tgChatId }, '✓ <b>AlphaPost</b> Telegram connection verified!');
+                await postToTelegram({ botToken: tgBotToken, chatId: tgChatId }, '✓ <b>AlphaStudio</b> Telegram connection verified!');
                 return `Ping sent to ${tgChatId}`;
               })}
               className="font-mono text-xs text-[#22D3EE] hover:underline"
@@ -494,7 +606,7 @@ export const AccountsHub: React.FC = () => {
           {statusMap.tg && <div className={`text-xs font-mono ${statusMap.tg.ok ? 'text-[#4ADE80]' : 'text-[#FF5E3A]'}`}>{statusMap.tg.msg}</div>}
           <button
             onClick={() => runTest('bsky', async () => {
-              await publishToBluesky({ handle: bskyHandle, appPassword: bskyAppPassword }, '⚡ AlphaPost AT Protocol ping verified!');
+              await publishToBluesky({ handle: bskyHandle, appPassword: bskyAppPassword }, '⚡ AlphaStudio AT Protocol ping verified!');
               return `Verified Bluesky session for ${bskyHandle}`;
             })}
             className="hidden"

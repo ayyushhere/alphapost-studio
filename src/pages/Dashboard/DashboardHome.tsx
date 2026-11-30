@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Key, Clock, ShieldCheck, Server, Bell, Lightbulb } from 'lucide-react';
-import { TOOL_CATEGORIES, TOOLS_DATA } from '../../data/toolsData';
+import { ArrowUpRight, Key, Clock, ShieldCheck, Server, Bell, Lightbulb, Link2, Send, AlertCircle } from 'lucide-react';
+import { TOOLS_DATA } from '../../data/toolsData';
 import { loadCredentials } from '../../services/storageService';
 
 const API_URL = (import.meta as any).env?.VITE_API_URL || 'https://alphapost-backend.onrender.com';
@@ -19,6 +19,7 @@ export const DashboardHome: React.FC = () => {
   const [creds, setCreds] = useState(loadCredentials());
   const [adminNotice, setAdminNotice] = useState<AdminNotice | null>(null);
   const [backendStatus, setBackendStatus] = useState<'loading' | 'live' | 'offline'>('loading');
+  const [jobStats, setJobStats] = useState({ waiting: 0, sent: 0, failed: 0 });
 
   useEffect(() => {
     setCreds(loadCredentials());
@@ -33,7 +34,30 @@ export const DashboardHome: React.FC = () => {
       .catch(() => {
         setBackendStatus('offline');
       });
+
+    // Fetch real job counts
+    fetch(`${API_URL}/api/jobs`)
+      .then((r) => r.json())
+      .then((jobs) => {
+        if (Array.isArray(jobs)) {
+          setJobStats({
+            waiting: jobs.filter((j: any) => !j.completed).length,
+            sent: jobs.filter((j: any) => j.completed).length,
+            failed: 0,
+          });
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  const connectedAccountsCount = [
+    Boolean(creds.geminiApiKey),
+    Boolean(creds.blogger?.blogId),
+    Boolean(creds.wordpress?.siteUrl),
+    Boolean(creds.telegram?.botToken),
+    Boolean(creds.facebook?.pageId),
+    Boolean(creds.bluesky?.handle),
+  ].filter(Boolean).length;
 
   return (
     <div className="space-y-8">
@@ -84,7 +108,7 @@ export const DashboardHome: React.FC = () => {
             </span>
           </div>
           <p className="text-xs sm:text-sm text-[#FAFAFA] font-medium leading-relaxed">
-            {adminNotice?.message || 'Welcome to AlphaPost Studio! Configure your free Gemini API key in Accounts Hub to start publishing.'}
+            {adminNotice?.message || 'Welcome to AlphaStudio Studio! Configure your free Gemini API key in Accounts Hub to start publishing.'}
           </p>
           {adminNotice?.tip && (
             <p className="text-[11px] text-[#A1A1AA] flex items-center gap-1.5">
@@ -95,65 +119,64 @@ export const DashboardHome: React.FC = () => {
         </div>
       </div>
 
-      {/* Live Connected Status Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      {/* Top 4 Overview Stat Cards (AlphaStudio Overview Style) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: 'Gemini API', ok: Boolean(creds.geminiApiKey), status: creds.geminiApiKey ? '1,500 RPD Ready' : 'Key Missing', to: '/dashboard/accounts' },
-          { label: 'Blogger v3', ok: Boolean(creds.blogger.blogId), status: creds.blogger.blogId ? 'Connected' : 'Configure', to: '/dashboard/blogger' },
-          { label: 'WordPress REST', ok: Boolean(creds.wordpress.siteUrl), status: creds.wordpress.siteUrl ? 'Connected' : 'Configure', to: '/dashboard/wordpress' },
-          { label: 'Video & Audio', ok: true, status: 'On-Device Ready', to: '/dashboard/shorts-maker' },
-        ].map((box, i) => (
-          <Link key={i} to={box.to} className="nb-card p-3.5 flex items-center justify-between">
-            <div>
-              <span className="font-mono text-[10px] text-[#71717A] uppercase block">{box.label}</span>
-              <span className="font-display text-sm font-bold text-[#FAFAFA]">{box.status}</span>
-            </div>
-            <span className={`w-3 h-3 rounded-full border border-[#FAFAFA] ${box.ok ? 'bg-[#4ADE80]' : 'bg-[#FFD21F]'}`} />
-          </Link>
-        ))}
-      </div>
-
-      {/* Complete Categorized 28-Tool Matrix */}
-      <div className="space-y-8">
-        {TOOL_CATEGORIES.map((cat) => {
-          const items = TOOLS_DATA.filter((t) => t.category === cat.id);
+          { label: 'Accounts added', value: connectedAccountsCount, icon: Link2, accent: '#FFD21F', to: '/dashboard/accounts' },
+          { label: 'Posts waiting', value: jobStats.waiting, icon: Clock, accent: '#22D3EE', to: '/dashboard/cron' },
+          { label: 'Sent, last 30 days', value: jobStats.sent, icon: Send, accent: '#4ADE80', to: '/dashboard/blogger' },
+          { label: 'Failed, last 30 days', value: jobStats.failed, icon: AlertCircle, accent: '#FF5E3A', to: '/dashboard/accounts' },
+        ].map((stat, idx) => {
+          const Icon = stat.icon;
           return (
-            <div key={cat.id} className="space-y-3">
-              <div className="flex items-center justify-between border-b-2 border-[#2B2B36] pb-2">
-                <h2 className="font-display text-lg font-extrabold text-[#FAFAFA]">{cat.name}</h2>
-                <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#181822] text-[#FFD21F] border border-[#2B2B36]">
-                  {items.length} {items.length === 1 ? 'TOOL' : 'TOOLS'}
+            <Link key={idx} to={stat.to} className="nb-card p-4 flex items-center gap-3.5 hover:border-[#FFD21F]">
+              <div
+                className="w-10 h-10 rounded-xl border-2 border-[#FAFAFA] flex items-center justify-center shrink-0 text-[#09090B]"
+                style={{ backgroundColor: stat.accent }}
+              >
+                <Icon className="w-5 h-5" />
+              </div>
+              <div>
+                <span className="font-display text-2xl font-extrabold text-[#FAFAFA] block leading-none">
+                  {stat.value}
                 </span>
+                <span className="font-mono text-[11px] text-[#A1A1AA] mt-1 block">{stat.label}</span>
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
-                {items.map((tool) => (
-                  <Link
-                    key={tool.id}
-                    to={tool.appRoute || tool.path}
-                    className="nb-card p-4 flex flex-col justify-between gap-3 group"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
-                        <div
-                          className="w-8 h-8 rounded-md border-2 border-[#FAFAFA] flex items-center justify-center font-display font-extrabold text-xs text-[#09090B] shrink-0"
-                          style={{ backgroundColor: tool.color }}
-                        >
-                          {tool.name.charAt(0).toUpperCase()}
-                        </div>
-                        <span className="font-display text-sm font-extrabold text-[#FAFAFA] group-hover:text-[#FFD21F] leading-tight">
-                          {tool.name}
-                        </span>
-                      </div>
-                      <ArrowUpRight className="w-4 h-4 text-[#71717A] group-hover:text-[#FFD21F] shrink-0" />
-                    </div>
-                    <p className="text-[11px] text-[#A1A1AA] line-clamp-2 leading-snug">{tool.tagline}</p>
-                  </Link>
-                ))}
-              </div>
-            </div>
+            </Link>
           );
         })}
+      </div>
+
+      {/* 3-Column Compact Tool Grid (AlphaStudio Overview Style) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {TOOLS_DATA.map((tool) => (
+          <Link
+            key={tool.id}
+            to={tool.appRoute || tool.path}
+            className="nb-card p-4 flex items-center gap-3.5 relative group hover:border-[#FFD21F]"
+          >
+            {tool.badge && (
+              <span className="absolute -top-2 right-3 font-mono text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[#FF5E3A] text-[#09090B] border border-[#FAFAFA]">
+                {tool.badge}
+              </span>
+            )}
+            <div
+              className="w-11 h-11 rounded-xl border-2 border-[#FAFAFA] flex items-center justify-center font-display font-extrabold text-base text-[#09090B] shrink-0"
+              style={{ backgroundColor: tool.color }}
+            >
+              {tool.name.charAt(0).toUpperCase()}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-display text-sm font-extrabold text-[#FAFAFA] group-hover:text-[#FFD21F] truncate">
+                  {tool.name}
+                </span>
+                <ArrowUpRight className="w-3.5 h-3.5 text-[#71717A] group-hover:text-[#FFD21F] shrink-0" />
+              </div>
+              <p className="text-[11px] text-[#A1A1AA] truncate mt-0.5">{tool.tagline}</p>
+            </div>
+          </Link>
+        ))}
       </div>
 
       <div className="nb-card-static p-4 flex items-center justify-between text-xs font-mono text-[#A1A1AA]">

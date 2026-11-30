@@ -373,13 +373,30 @@ export const generateRawWithGemini = async (
       const msg = errorData.error?.message || `Gemini API error: ${response.statusText}`;
       lastError = msg;
 
+      const lowerMsg = msg.toLowerCase();
+      const isTemporaryOverload =
+        response.status === 503 ||
+        response.status === 500 ||
+        response.status === 502 ||
+        response.status === 504 ||
+        lowerMsg.includes('high demand') ||
+        lowerMsg.includes('overloaded') ||
+        lowerMsg.includes('unavailable') ||
+        lowerMsg.includes('capacity') ||
+        lowerMsg.includes('try again');
+
       const isModelQuotaOrUnavailable =
         response.status === 429 ||
         response.status === 404 ||
-        msg.toLowerCase().includes('quota') ||
-        msg.toLowerCase().includes('rate') ||
-        msg.toLowerCase().includes('no longer available') ||
-        msg.toLowerCase().includes('not found');
+        lowerMsg.includes('quota') ||
+        lowerMsg.includes('rate') ||
+        lowerMsg.includes('no longer available') ||
+        lowerMsg.includes('not found');
+
+      if (isTemporaryOverload) {
+        // Model is temporarily overloaded — skip to the next model/key without marking it permanently exhausted
+        continue;
+      }
 
       if (isModelQuotaOrUnavailable && keyEntry.id !== 'override') {
         const updatedVault = loadSavedGeminiKeys().map((k) =>

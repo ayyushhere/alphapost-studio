@@ -315,7 +315,7 @@ export const TOOLS_DATA: ToolItem[] = [
     slug: 'tiktok-auto-post',
     name: 'TikTok auto post',
     tagline: 'Send local 9:16 videos to up to 3 TikTok accounts in 1 tap',
-    description: 'Prepare 9:16 videos from AlphaPost video studios with trending hashtag sets and commercial audio checks ready for 1-tap TikTok notification publish.',
+    description: 'Prepare 9:16 videos from AlphaStudio video studios with trending hashtag sets and commercial audio checks ready for 1-tap TikTok notification publish.',
     category: 'social',
     categoryName: 'Social posting',
     color: '#F43F5E',
@@ -324,7 +324,7 @@ export const TOOLS_DATA: ToolItem[] = [
       '1-tap mobile push notification handoff package',
       'Connect up to 3 TikTok creator accounts',
       'Commercial sound safety & 9:16 preflight check',
-      'Compatible with every AlphaPost video studio'
+      'Compatible with every AlphaStudio video studio'
     ],
     stats: [
       { label: 'Workflow', value: '1 tap to post' },

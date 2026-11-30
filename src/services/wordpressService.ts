@@ -82,7 +82,7 @@ export const publishToWordPress = async (options: PublishWordPressOptions) => {
   };
 
   if (options.categories && options.categories.length > 0) {
-    postData.categories = options.categories.slice(0, 3); // AlphaPost spec: up to 3 categories per post
+    postData.categories = options.categories.slice(0, 3); // AlphaStudio spec: up to 3 categories per post
   }
 
   const res = await fetch(`${baseUrl}/wp-json/wp/v2/posts`, {

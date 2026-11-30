@@ -26,7 +26,7 @@ export const Navbar: React.FC = () => {
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-[#FAFAFA] leading-none whitespace-nowrap">
-                  AlphaPost
+                  AlphaStudio
                 </span>
                 <span className="hidden sm:inline-block font-mono text-[10px] font-bold uppercase px-1.5 py-0.5 bg-[#4ADE80]/15 text-[#4ADE80] border border-[#4ADE80]/50 rounded">
                   FREE

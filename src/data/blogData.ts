@@ -44,7 +44,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3
-      - name: Run AlphaPost Engine
+      - name: Run AlphaStudio Engine
         env:
           GEMINI_API_KEY: \${{ secrets.GEMINI_API_KEY }}
           BLOGGER_BLOG_ID: \${{ secrets.BLOGGER_BLOG_ID }}

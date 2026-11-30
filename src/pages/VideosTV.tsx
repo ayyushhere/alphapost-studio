@@ -20,7 +20,7 @@ export const VideosTV: React.FC = () => {
     {
       id: 'vid-2',
       title: 'Alpha Blogging Walkthrough: 10 Photos to 10 Ranked Articles + Tall Pinterest Pins',
-      channel: 'AlphaPost TV',
+      channel: 'AlphaStudio TV',
       duration: '09:45',
       category: 'Blogging',
       description:
@@ -30,7 +30,7 @@ export const VideosTV: React.FC = () => {
     {
       id: 'vid-3',
       title: 'Scripts Maker → Voice Maker → Video Editor: Zero-Watermark Local Short Pipeline',
-      channel: 'AlphaPost TV',
+      channel: 'AlphaStudio TV',
       duration: '11:18',
       category: 'Video & Voice',
       description:
@@ -48,7 +48,7 @@ export const VideosTV: React.FC = () => {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-10">
       <div className="text-center max-w-3xl mx-auto space-y-4">
         <span className="font-mono text-xs font-extrabold uppercase px-3 py-1 rounded bg-[#FF5E3A] text-[#09090B] border-2 border-[#FAFAFA] inline-block">
-          AlphaPost TV · Tutorials
+          AlphaStudio TV · Tutorials
         </span>
         <h1 className="font-display text-4xl sm:text-5xl font-extrabold text-[#FAFAFA]">
           Watch Step-by-Step Automation Guides
@@ -112,7 +112,7 @@ export const VideosTV: React.FC = () => {
         ))}
       </div>
 
-      <AdBanner format="leaderboard" slotName="AlphaPost TV Slot" />
+      <AdBanner format="leaderboard" slotName="AlphaStudio TV Slot" />
 
       <div className="text-center">
         <Link to="/dashboard" className="nb-btn-yellow inline-flex items-center gap-2 text-sm px-6 py-3">

@@ -49,7 +49,7 @@ export const Guides: React.FC = () => {
             <li>
               Paste it into{' '}
               <Link to="/dashboard/accounts" className="text-[#22D3EE] font-bold underline">
-                AlphaPost Studio → Accounts
+                AlphaStudio Studio → Accounts
               </Link>
               .
             </li>
@@ -196,13 +196,13 @@ export const Guides: React.FC = () => {
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
         <div className="space-y-3">
           <span className="font-mono text-xs font-extrabold uppercase px-3 py-1 rounded bg-[#4ADE80] text-[#09090B]">
-            How AlphaPost Works
+            How AlphaStudio Works
           </span>
           <h1 className="font-display text-3xl sm:text-5xl font-extrabold text-[#FAFAFA]">
             Humanized AI + Sovereign Zero-Cost Pipeline
           </h1>
           <p className="text-sm sm:text-base text-[#A1A1AA]">
-            How AlphaPost connects Blogger, WordPress, Gemini AI, and GitHub Actions while stripping robotic AI phrases.
+            How AlphaStudio connects Blogger, WordPress, Gemini AI, and GitHub Actions while stripping robotic AI phrases.
           </p>
         </div>
 
@@ -237,7 +237,7 @@ export const Guides: React.FC = () => {
         </h1>
         <div className="nb-card-static p-6 sm:p-10 space-y-4 text-sm text-[#D4D4D8] leading-relaxed">
           <p>
-            Every key you configure in AlphaPost stays encrypted locally inside your browser storage or your private GitHub repository secrets.
+            Every key you configure in AlphaStudio stays encrypted locally inside your browser storage or your private GitHub repository secrets.
           </p>
           <ul className="list-disc pl-5 space-y-2">
             <li><strong>AES-256 Local Vault:</strong> Gemini keys, Blogger tokens, WordPress App Passwords, and Telegram/Bluesky secrets remain yours.</li>
@@ -256,14 +256,14 @@ export const Guides: React.FC = () => {
           Mission
         </span>
         <h1 className="font-display text-3xl sm:text-5xl font-extrabold text-[#FAFAFA]">
-          Why AlphaPost Is Free Forever
+          Why AlphaStudio Is Free Forever
         </h1>
         <div className="nb-card-static p-6 sm:p-10 space-y-4 text-sm text-[#D4D4D8] leading-relaxed">
           <p>
             SaaS schedulers charge \$49–\$149/month simply to wrap your own API requests and charge markup for cloud video rendering.
           </p>
           <p>
-            AlphaPost removes every marginal server cost: AI runs on your free Gemini API quota, crons run on your free GitHub Actions minutes, and video rendering runs locally on your CPU/GPU. That lets all 28 tools stay 100% free with zero subscriptions.
+            AlphaStudio removes every marginal server cost: AI runs on your free Gemini API quota, crons run on your free GitHub Actions minutes, and video rendering runs locally on your CPU/GPU. That lets all 28 tools stay 100% free with zero subscriptions.
           </p>
         </div>
       </div>
@@ -273,7 +273,7 @@ export const Guides: React.FC = () => {
   if (pathname === '/contact') {
     return (
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
-        <h1 className="font-display text-3xl sm:text-5xl font-extrabold text-[#FAFAFA]">Contact AlphaPost</h1>
+        <h1 className="font-display text-3xl sm:text-5xl font-extrabold text-[#FAFAFA]">Contact AlphaStudio</h1>
         <div className="nb-card-static p-8 space-y-4">
           <p className="text-sm text-[#A1A1AA]">
             Questions, community support, or setup troubleshooting:
@@ -298,7 +298,7 @@ export const Guides: React.FC = () => {
         </h1>
         <div className="nb-card-static p-6 sm:p-10 space-y-4 text-xs sm:text-sm text-[#A1A1AA] leading-relaxed">
           <p>
-            Updated 2026. AlphaPost provides browser-based automation workflows connecting user-owned API keys and platform credentials directly to Google Gemini, Blogger, WordPress, Meta, Telegram, X, TikTok, and Bluesky APIs in accordance with their official developer policies.
+            Updated 2026. AlphaStudio provides browser-based automation workflows connecting user-owned API keys and platform credentials directly to Google Gemini, Blogger, WordPress, Meta, Telegram, X, TikTok, and Bluesky APIs in accordance with their official developer policies.
           </p>
           <p>
             We never sell, rent, or expose user credentials or generated content. Videos and voice files rendered in your browser remain strictly on your device.

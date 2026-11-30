@@ -32,7 +32,7 @@ export const ToolDetail: React.FC = () => {
         </Link>
       </div>
 
-      {/* Hero Card matching AlphaPost /tools/:slug structure */}
+      {/* Hero Card matching AlphaStudio /tools/:slug structure */}
       <div className="nb-card-accent p-6 sm:p-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-8 space-y-5">
@@ -125,7 +125,7 @@ export const ToolDetail: React.FC = () => {
               How it runs for $0
             </h3>
             <p className="text-xs sm:text-sm text-[#A1A1AA] leading-relaxed">
-              AlphaPost eliminates paid SaaS markups by routing requests straight from your browser or private GitHub Actions cron to your connected channels.
+              AlphaStudio eliminates paid SaaS markups by routing requests straight from your browser or private GitHub Actions cron to your connected channels.
             </p>
             <div className="p-4 rounded-lg bg-[#0D0D12] border-2 border-[#2B2B36] font-mono text-xs text-[#4ADE80] space-y-1.5">
               <p>✓ 1,500 daily requests on free Gemini API</p>

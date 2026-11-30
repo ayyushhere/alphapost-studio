@@ -46,7 +46,7 @@ export const BlogPost: React.FC = () => {
             </div>
             <div>
               <span className="text-xs font-bold text-[#FAFAFA] block">{post.author}</span>
-              <span className="font-mono text-[10px] text-[#71717A]">AlphaPost Contributor</span>
+              <span className="font-mono text-[10px] text-[#71717A]">AlphaStudio Contributor</span>
             </div>
           </div>
 
@@ -75,7 +75,7 @@ export const BlogPost: React.FC = () => {
             Zero-Cost Architecture Blueprint
           </h2>
           <p className="text-[#A1A1AA]">
-            Commercial social and blog automation software marks up underlying AI tokens and cron runners by 100x. With AlphaPost, you wire free official tiers directly together:
+            Commercial social and blog automation software marks up underlying AI tokens and cron runners by 100x. With AlphaStudio, you wire free official tiers directly together:
           </p>
           <ul className="list-disc pl-5 space-y-2 font-semibold text-[#FAFAFA]">
             <li>Google Gemini 1.5 Flash: 1,500 daily requests at $0.00.</li>

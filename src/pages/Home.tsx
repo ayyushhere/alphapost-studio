@@ -233,7 +233,7 @@ export const Home: React.FC = () => {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20">
         <div className="max-w-3xl mb-12 space-y-3">
           <span className="font-mono text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded bg-[#FFD21F] text-[#09090B] border-2 border-[#FAFAFA] inline-block">
-            Everything AlphaPost does
+            Everything AlphaStudio does
           </span>
           <h2 className="font-display text-3xl sm:text-5xl font-extrabold text-[#FAFAFA]">
             28 free tools on one account, and each one works in your browser.
@@ -312,7 +312,7 @@ export const Home: React.FC = () => {
               {
                 num: '04',
                 title: 'Set it and leave it',
-                desc: 'Pick a topic and schedule. AlphaPost writes, renders, and posts on autopilot.',
+                desc: 'Pick a topic and schedule. AlphaStudio writes, renders, and posts on autopilot.',
                 accent: '#FF5E3A',
               },
             ].map((step) => (

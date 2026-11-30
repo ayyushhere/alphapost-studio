@@ -26,7 +26,7 @@ export const ToolsDirectory: React.FC = () => {
           Complete Directory · 28 Tools
         </span>
         <h1 className="font-display text-4xl sm:text-5xl font-extrabold text-[#FAFAFA]">
-          Everything AlphaPost Does
+          Everything AlphaStudio Does
         </h1>
         <p className="text-sm text-[#A1A1AA]">
           Each tool works directly in your browser using your own free Gemini key, direct REST APIs, or local video processing.

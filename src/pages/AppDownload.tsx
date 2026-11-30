@@ -24,7 +24,7 @@ export const AppDownload: React.FC = () => {
           </h1>
 
           <p className="text-sm sm:text-base text-[#A1A1AA] leading-relaxed">
-            The companion Android app pairs with your AlphaPost account so you can publish gallery photos, AI reels, and blog posts right on your mobile device.
+            The companion Android app pairs with your AlphaStudio account so you can publish gallery photos, AI reels, and blog posts right on your mobile device.
           </p>
 
           <div className="flex flex-wrap items-center gap-4 pt-2">
@@ -53,7 +53,7 @@ export const AppDownload: React.FC = () => {
             <div className="flex-1 my-3 p-4 rounded-2xl bg-[#0D0D12] border-2 border-[#2B2B36] flex flex-col justify-between">
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="font-display text-sm font-extrabold text-[#FAFAFA]">AlphaPost</span>
+                  <span className="font-display text-sm font-extrabold text-[#FAFAFA]">AlphaStudio</span>
                   <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#FFD21F] text-[#09090B]">
                     FREE
                   </span>

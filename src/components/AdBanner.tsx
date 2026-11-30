@@ -63,7 +63,7 @@ export const AdBanner: React.FC<AdBannerProps> = ({
           Monetize traffic cleanly without blocking users behind paywalls
         </h5>
         <p className="text-xs text-[#A1A1AA] mt-0.5">
-          AlphaPost covers platform expenses with clean native slots so all 28 creator tools stay 100% free.
+          AlphaStudio covers platform expenses with clean native slots so all 28 creator tools stay 100% free.
         </p>
       </div>
       <a

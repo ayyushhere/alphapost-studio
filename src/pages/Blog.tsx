@@ -15,7 +15,7 @@ export const Blog: React.FC = () => {
           Playbooks &amp; Tutorials
         </span>
         <h1 className="font-display text-4xl sm:text-5xl font-extrabold text-[#FAFAFA]">
-          AlphaPost Blog &amp; Automation Guides
+          AlphaStudio Blog &amp; Automation Guides
         </h1>
         <p className="text-sm text-[#A1A1AA]">
           Step-by-step blueprints for Blogger automation, AEO checklists, Pinterest traffic funnels, and local shorts generation.

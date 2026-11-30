@@ -6,7 +6,7 @@ import {
 
 /**
  * Minimalist Dark Neo-Brutalist Hero Showcase
- * Shows live interactive tabs mirroring AlphaPost's real engines:
+ * Shows live interactive tabs mirroring AlphaStudio's real engines:
  * "One account. Every tool. And people who answer."
  */
 export const HeroStage: React.FC = () => {

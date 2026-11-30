@@ -8,22 +8,22 @@ interface FAQItem {
 
 const FAQS: FAQItem[] = [
   {
-    question: 'Is AlphaPost really free?',
+    question: 'Is AlphaStudio really free?',
     answer:
       'Yes. Every one of the 28 tools and the community are free to use with no credit card and no trial timer. AI requests run directly on your own free Google Gemini API key (1,500 requests/day), cron jobs run via your free GitHub Actions account (2,000 mins/month), and videos render directly on your device.'
   },
   {
-    question: 'What can AlphaPost do?',
+    question: 'What can AlphaStudio do?',
     answer:
       'Auto post to 9 social networks (Facebook, Instagram, X, Telegram, TikTok, Pinterest, Bluesky, YouTube, Dailymotion), auto-publish SEO & picture-to-article posts to Blogger and WordPress, generate watermark-free AI shorts/voices/translations/carousels locally, run keyword research, and audit 18 AEO checks.'
   },
   {
-    question: 'Can AlphaPost write blog articles from my pictures?',
+    question: 'Can AlphaStudio write blog articles from my pictures?',
     answer:
       'Yes. Alpha Blogging lets you upload up to 10 pictures per order. Gemini Vision inspects each photo and writes a structured SEO blog article for WordPress or Blogger plus a matching 1000x1500 tall Pinterest Pin and Facebook post.'
   },
   {
-    question: 'Does AlphaPost work with WordPress?',
+    question: 'Does AlphaStudio work with WordPress?',
     answer:
       'Yes. WordPress Automation connects natively via WordPress Application Passwords with zero third-party plugins needed. You can pick up to 3 categories per post, attach featured images, or embed curated video stories.'
   },
