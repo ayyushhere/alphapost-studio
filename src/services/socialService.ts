@@ -23,6 +23,7 @@ export interface BlueskyLinkCardOptions {
   uri: string;
   title: string;
   description?: string;
+  thumbUrl?: string;
 }
 
 export interface PinterestCredentials {
@@ -164,15 +165,25 @@ export const publishToBluesky = async (
       : `${text.slice(0, Math.max(0, 295 - linkUrl.length))}\n\n${linkUrl}`.slice(0, 300)
     : text.slice(0, 300);
 
-  // Build proper UTF-8 byte facet for clickable link inside post body
+  // Build proper UTF-8 byte facets for clickable link and #hashtags inside post body
   const facets: any[] = [];
+  const encoder = new TextEncoder();
   if (linkUrl && fullText.includes(linkUrl)) {
-    const encoder = new TextEncoder();
     const prefixBytes = encoder.encode(fullText.slice(0, fullText.indexOf(linkUrl))).length;
     const linkBytes = encoder.encode(linkUrl).length;
     facets.push({
       index: { byteStart: prefixBytes, byteEnd: prefixBytes + linkBytes },
       features: [{ $type: 'app.bsky.richtext.facet#link', uri: linkUrl }],
+    });
+  }
+  for (const m of fullText.matchAll(/(^|\s)(#[a-zA-Z0-9_]+)/g)) {
+    const tagWithHash = m[2];
+    const startIdx = (m.index ?? 0) + m[1].length;
+    const byteStart = encoder.encode(fullText.slice(0, startIdx)).length;
+    const byteEnd = byteStart + encoder.encode(tagWithHash).length;
+    facets.push({
+      index: { byteStart, byteEnd },
+      features: [{ $type: 'app.bsky.richtext.facet#tag', tag: tagWithHash.slice(1) }],
     });
   }
 
@@ -183,14 +194,41 @@ export const publishToBluesky = async (
     createdAt: new Date().toISOString(),
   };
 
-  // Attach Rich Website Link Card Embed (`app.bsky.embed.external`) so Bluesky shows title + description + clickable card!
+  // Attach Rich Website Link Card Embed (`app.bsky.embed.external`) with thumbnail blob when available
   if (linkCard?.uri) {
+    let thumbBlob: any = undefined;
+    if (linkCard.thumbUrl) {
+      try {
+        const imgRes = await fetch(linkCard.thumbUrl);
+        if (imgRes.ok) {
+          const blob = await imgRes.blob();
+          if (blob.size > 0 && blob.size < 950000) {
+            const upRes = await fetch('https://bsky.social/xrpc/com.atproto.repo.uploadBlob', {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${session.accessJwt}`,
+                'Content-Type': blob.type || 'image/jpeg',
+              },
+              body: blob,
+            });
+            if (upRes.ok) {
+              const upData = await upRes.json();
+              thumbBlob = upData.blob;
+            }
+          }
+        }
+      } catch {
+        // Ignore thumbnail upload error; link card still posts cleanly
+      }
+    }
+
     recordPayload.embed = {
       $type: 'app.bsky.embed.external',
       external: {
         uri: linkCard.uri,
         title: (linkCard.title || linkCard.uri).slice(0, 140),
         description: (linkCard.description || 'Read the full article on our blog.').slice(0, 300),
+        ...(thumbBlob ? { thumb: thumbBlob } : {}),
       },
     };
   }

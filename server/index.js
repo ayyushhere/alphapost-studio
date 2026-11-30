@@ -754,6 +754,32 @@ app.get('/api/admin/notice', (_req, res) => {
   });
 });
 
+// Live Topic Research via Google News RSS (avoids browser CORS)
+app.get('/api/research-topic', async (req, res) => {
+  const q = String(req.query.q || '').trim();
+  if (!q) return res.status(400).json({ error: 'Missing query parameter q' });
+  try {
+    const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`;
+    const r = await fetch(rssUrl, { headers: { 'User-Agent': 'AlphaStudioBot/1.0' } });
+    if (!r.ok) return res.json({ title: '', snippet: '' });
+    const xml = await r.text();
+    const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 5);
+    if (items.length === 0) return res.json({ title: '', snippet: '' });
+    const pick = items[Math.floor(Math.random() * items.length)][1];
+    const title = (pick.match(/<title><!\[CDATA\[(.*?)\]\]><\/title>/) || pick.match(/<title>(.*?)<\/title>/) || [])[1] || '';
+    const link = (pick.match(/<link>(.*?)<\/link>/) || [])[1] || '';
+    const desc = (pick.match(/<description><!\[CDATA\[(.*?)\]\]><\/description>/) || pick.match(/<description>(.*?)<\/description>/) || [])[1] || '';
+    const cleanDesc = desc.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    res.json({
+      title: title.replace(/\s+-\s+[^-]+$/, '').trim(),
+      snippet: cleanDesc,
+      url: link,
+    });
+  } catch (err) {
+    res.json({ title: '', snippet: '' });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`AlphaPost BYOK API Server running on port ${PORT}`);
 });

@@ -29,6 +29,7 @@ import {
 import { generateWithGemini, generateRawWithGemini } from '../../services/geminiService';
 import { consumePostQuota } from '../../services/authService';
 import { testBlueskyConnection, publishToBluesky } from '../../services/socialService';
+import { researchTopicWithContext } from '../../services/researchService';
 import { renderGraphicCardToDataUrl, downloadDataUrl } from '../../services/canvasExportService';
 import {
   loadCredentials,
@@ -286,52 +287,65 @@ export const BloggerStudio: React.FC = () => {
           ? blogPosts.slice(0, rule.internalLinksCount).map((p) => p.url)
           : [];
 
-      const effectivePrompt =
-        rule.writeMode === 'prompt' && rule.customPrompt.trim()
-          ? rule.customPrompt.trim()
-          : `${rule.writingStyle} in the niche "${rule.category}" (pick an original specific angle not covered before)`;
+      const isCustom = rule.writeMode === 'prompt' && Boolean(rule.customPrompt.trim());
+      const rawTopic = isCustom ? rule.customPrompt.trim() : rule.category;
+
+      // 1. Research Step: fetch real news/facts + Wikimedia Commons photos
+      const research = await researchTopicWithContext(rawTopic, isCustom);
+
+      const effectivePrompt = isCustom
+        ? `User request: "${rawTopic}"\n\nResearched real facts & context to ground the article (edit and weave these accurately):\n${research.facts}\n\nWrite a concrete, specific, engaging ${rule.writingStyle} — no generic self-help clichés or vague titles.`
+        : `Specific researched story/topic: "${research.subject}"\nNiche: ${rule.category} | Style: ${rule.writingStyle}\n\nVerified facts & context:\n${research.facts}\n\nWrite a concrete, specific, human-sounding article about THIS exact story/fact (use real names, dates, and details from the context; never write vague generic titles like "The Hidden Anatomy of...").`;
 
       const html = await generateWithGemini({
         topic: effectivePrompt,
-        keywords: [rule.category, rule.writingStyle],
+        keywords: [rule.category, research.subject],
         wordCount: wordTarget,
         internalLinks: ownLinks,
         type: 'blog-post',
       });
 
-      const h1OrH2 = html.match(/<h[12][^>]*>(.*?)<\/h[12]>/i)?.[1]?.replace(/<[^>]+>/g, '') || effectivePrompt;
+      const h1OrH2 = html.match(/<h[12][^>]*>(.*?)<\/h[12]>/i)?.[1]?.replace(/<[^>]+>/g, '') || research.subject;
 
-      let titlePicUrl: string | undefined;
+      let coverPicUrl: string | undefined;
       let finalHtml = html;
       if (rule.makeTitlePicture) {
         const siteLabel = targetSite?.url.replace(/^https?:\/\//, '').slice(0, 32) || rule.blogName;
-        titlePicUrl = await renderGraphicCardToDataUrl({
-          width: 1200,
-          height: 675,
-          badgeText: rule.category,
-          headline: h1OrH2.slice(0, 85),
-          footerText: siteLabel,
-          accentColor: '#FFD21F',
-        });
+        const realCover = research.images[0];
+        coverPicUrl =
+          realCover?.url ||
+          (await renderGraphicCardToDataUrl({
+            width: 1200,
+            height: 675,
+            badgeText: rule.category,
+            headline: h1OrH2.slice(0, 85),
+            footerText: siteLabel,
+            accentColor: '#FFD21F',
+          }));
 
-        finalHtml = `<div style="margin-bottom:20px;"><img src="${titlePicUrl}" alt="${h1OrH2.replace(/"/g, '&quot;')}" style="width:100%;max-width:1200px;border-radius:12px;" /></div>\n${finalHtml}`;
+        const coverCaption = realCover ? `<figcaption style="font-size:12px;color:#9ca3af;margin-top:6px;">${realCover.credit}</figcaption>` : '';
+        finalHtml = `<figure style="margin:0 0 22px 0;"><img src="${coverPicUrl}" alt="${h1OrH2.replace(/"/g, '&quot;')}" style="width:100%;max-width:1200px;border-radius:12px;display:block;" />${coverCaption}</figure>\n${finalHtml}`;
 
-        // Generate up to 2 extra in-article images matching the blog's <h2> section headings
+        // Embed up to 2 extra in-article images matching the blog's <h2> section headings
         const h2Matches = [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/gi)].slice(0, 2);
         const sectionAccents = ['#22D3EE', '#4ADE80'];
         for (let i = 0; i < h2Matches.length; i++) {
           const fullTag = h2Matches[i][0];
           const headingText = h2Matches[i][1].replace(/<[^>]+>/g, '').trim();
           if (!headingText) continue;
-          const secImg = await renderGraphicCardToDataUrl({
-            width: 1200,
-            height: 675,
-            badgeText: `Key Point ${i + 1}`,
-            headline: headingText.slice(0, 85),
-            footerText: siteLabel,
-            accentColor: sectionAccents[i % sectionAccents.length],
-          });
-          const imgBlock = `${fullTag}\n<div style="margin:16px 0;"><img src="${secImg}" alt="${headingText.replace(/"/g, '&quot;')}" style="width:100%;max-width:1200px;border-radius:12px;" /></div>`;
+          const realSec = research.images[i + 1];
+          const secImg =
+            realSec?.url ||
+            (await renderGraphicCardToDataUrl({
+              width: 1200,
+              height: 675,
+              badgeText: `Key Point ${i + 1}`,
+              headline: headingText.slice(0, 85),
+              footerText: siteLabel,
+              accentColor: sectionAccents[i % sectionAccents.length],
+            }));
+          const secCaption = realSec ? `<figcaption style="font-size:12px;color:#9ca3af;margin-top:6px;">${realSec.credit}</figcaption>` : '';
+          const imgBlock = `${fullTag}\n<figure style="margin:16px 0;"><img src="${secImg}" alt="${headingText.replace(/"/g, '&quot;')}" style="width:100%;max-width:1200px;border-radius:12px;display:block;" />${secCaption}</figure>`;
           finalHtml = finalHtml.replace(fullTag, imgBlock);
         }
       }
@@ -352,11 +366,25 @@ export const BloggerStudio: React.FC = () => {
 
       if (rule.shareBluesky && creds.bluesky.handle && creds.bluesky.appPassword && postUrl) {
         const excerpt = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
-        const bskyRes = await publishToBluesky(
-          creds.bluesky,
-          `${h1OrH2}\n\nNew post live on ${rule.blogName}:`,
-          { uri: postUrl, title: h1OrH2, description: excerpt }
-        );
+        let hookCaption = `${h1OrH2}\n\n#${rule.category.toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+        try {
+          const generatedHook = await generateWithGemini({
+            topic: `Write a punchy 2-sentence curiosity hook (max 190 chars) + 2 short lowercase hashtags (e.g. #truestories #history) for a Bluesky post about: "${h1OrH2}". Context: ${excerpt}. Output ONLY the hook and hashtags, no URL, no quotes.`,
+            type: 'social-post',
+          });
+          if (generatedHook?.trim()) {
+            hookCaption = generatedHook.replace(/<[^>]+>/g, '').trim().slice(0, 220);
+          }
+        } catch {
+          // Fallback to clean title + hashtag
+        }
+
+        const bskyRes = await publishToBluesky(creds.bluesky, hookCaption, {
+          uri: postUrl,
+          title: h1OrH2,
+          description: excerpt,
+          thumbUrl: coverPicUrl,
+        });
         bskyPostUrl = bskyRes.postUrl;
       }
 
