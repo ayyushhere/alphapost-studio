@@ -93,36 +93,89 @@ const searchWikipediaFacts = async (query: string): Promise<{ title: string; ext
 };
 
 /**
+ * Fetches live Bluesky Trending topics from the public AT Protocol endpoint.
+ */
+export const fetchBlueskyTrendingTopics = async (
+  limit = 10
+): Promise<{ displayName: string; description: string; category?: string }[]> => {
+  try {
+    const res = await fetch(`https://public.api.bsky.app/xrpc/app.bsky.unspecced.getTrends?limit=${limit}`);
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data?.trends || [])
+      .filter((t: any) => t?.displayName)
+      .map((t: any) => ({
+        displayName: String(t.displayName),
+        description: String(t.description || ''),
+        category: t.category ? String(t.category) : undefined,
+      }));
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * Fetches top public Bluesky posts matching a query for real social context.
+ */
+const fetchBlueskyPostsContext = async (query: string): Promise<string> => {
+  try {
+    const res = await fetch(
+      `https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=${encodeURIComponent(query)}&limit=4`
+    );
+    if (!res.ok) return '';
+    const data = await res.json();
+    const snippets = (data?.posts || [])
+      .map((p: any) => String(p?.record?.text || '').replace(/\s+/g, ' ').trim())
+      .filter(Boolean)
+      .slice(0, 3);
+    return snippets.length > 0 ? `Live Bluesky discussion:\n- ${snippets.join('\n- ')}` : '';
+  } catch {
+    return '';
+  }
+};
+
+/**
  * Full research pipeline:
- * 1. If user provided custom text/prompt, researches real facts + photos around that text.
- * 2. If using a niche category, queries backend news/Wikipedia + Wikimedia Commons for a real story & real photos.
+ * 1. For Trending social media / Trending news, pulls live Bluesky Trending topics + posts.
+ * 2. Queries Google News RSS + Wikipedia + Wikimedia Commons for real facts & photos.
  */
 export const researchTopicWithContext = async (
   nicheOrPrompt: string,
   isCustomPrompt = false
 ): Promise<TopicResearchResult> => {
+  let bskyTrend: { displayName: string; description: string; category?: string } | null = null;
+
+  if (!isCustomPrompt && (nicheOrPrompt === 'Trending social media' || nicheOrPrompt === 'Trending news')) {
+    const trends = await fetchBlueskyTrendingTopics(10);
+    if (trends.length > 0) {
+      bskyTrend = trends[Math.floor(Math.random() * Math.min(trends.length, 8))];
+    }
+  }
+
   const queries = isCustomPrompt
     ? [nicheOrPrompt]
+    : bskyTrend
+    ? [bskyTrend.displayName]
     : NICHE_QUERY_MAP[nicheOrPrompt] || [nicheOrPrompt];
 
   const chosenQuery = queries[Math.floor(Math.random() * queries.length)];
 
-  // Try backend news research endpoint first (for Trending news / Trending social media)
+  // Try backend news research endpoint + Bluesky posts in parallel
   let newsContext: { title: string; snippet: string; url?: string } | null = null;
-  try {
-    const r = await fetch(`${API_URL}/api/research-topic?q=${encodeURIComponent(chosenQuery)}`);
-    if (r.ok) {
-      const d = await r.json();
-      if (d?.title) newsContext = d;
-    }
-  } catch {
-    // Backend research optional; Wikipedia + Wikimedia fallback below works directly from browser
-  }
+  const [newsRes, bskyPostsText, wiki] = await Promise.all([
+    fetch(`${API_URL}/api/research-topic?q=${encodeURIComponent(chosenQuery)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null),
+    fetchBlueskyPostsContext(chosenQuery),
+    searchWikipediaFacts(chosenQuery),
+  ]);
+  if (newsRes?.title) newsContext = newsRes;
 
-  const wiki = await searchWikipediaFacts(newsContext?.title || chosenQuery);
-  const subject = newsContext?.title || wiki?.title || chosenQuery;
+  const subject = bskyTrend?.displayName || newsContext?.title || wiki?.title || chosenQuery;
   const facts = [
-    newsContext?.snippet ? `Recent context: ${newsContext.snippet}` : '',
+    bskyTrend ? `Bluesky Trending Topic: ${bskyTrend.displayName} — ${bskyTrend.description}` : '',
+    bskyPostsText,
+    newsContext?.snippet ? `Recent news context: ${newsContext.snippet}` : '',
     wiki?.extract ? `Verified background (${wiki.title}): ${wiki.extract}` : '',
   ]
     .filter(Boolean)

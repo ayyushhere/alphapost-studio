@@ -887,13 +887,31 @@ async function runServerAutoPilot() {
     throw new Error('No Google OAuth Refresh Token or Access Token configured.');
   }
 
-  // 2. Research real story via Google News RSS + Wikipedia + Wikimedia Commons
+  // 2. Research real story via Bluesky Trending + Google News RSS + Wikimedia Commons
   const query = cfg.topic || 'Trending news';
+  let bskyTrendTitle = '';
+  let bskyTrendDesc = '';
+  if (query === 'Trending news' || query === 'Trending social media') {
+    try {
+      const tRes = await fetch('https://public.api.bsky.app/xrpc/app.bsky.unspecced.getTrends?limit=10');
+      if (tRes.ok) {
+        const tData = await tRes.json();
+        const trends = (tData?.trends || []).filter((t) => t?.displayName);
+        if (trends.length > 0) {
+          const pick = trends[Math.floor(Math.random() * Math.min(trends.length, 8))];
+          bskyTrendTitle = String(pick.displayName);
+          bskyTrendDesc = String(pick.description || '');
+        }
+      }
+    } catch {}
+  }
+
   let newsTitle = '';
   let newsSnippet = '';
   try {
+    const searchQ = bskyTrendTitle || query;
     const rssRes = await fetch(
-      `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=en-US&gl=US&ceid=US:en`,
+      `https://news.google.com/rss/search?q=${encodeURIComponent(searchQ)}&hl=en-US&gl=US&ceid=US:en`,
       { headers: { 'User-Agent': 'AlphaStudioBot/1.0' } }
     );
     if (rssRes.ok) {
@@ -912,7 +930,8 @@ async function runServerAutoPilot() {
     }
   } catch {}
 
-  const subject = newsTitle || query;
+  const subject = bskyTrendTitle || newsTitle || query;
+  const combinedContext = [bskyTrendDesc, newsSnippet].filter(Boolean).join('\n\n');
   let coverImageUrl = '';
   try {
     const cleanQ = subject.replace(/[^\w\s-]/g, ' ').trim().split(/\s+/).slice(0, 5).join(' ');
@@ -936,7 +955,7 @@ async function runServerAutoPilot() {
   const articlePrompt = `Write a concrete, engaging, human-sounding blog article (around 900-1200 words) in clean HTML (use <h1>, <h2>, <p>, <ul>, <li>, <blockquote> — no markdown fences).
 Specific researched story/topic: "${subject}"
 Niche: ${query}
-Context: ${newsSnippet || 'Use verified real-world facts, dates, and details.'}
+Context: ${combinedContext || 'Use verified real-world facts, dates, and details.'}
 Avoid generic AI clichés or vague titles. Start with an <h1> title.`;
 
   let html = await generateWithGeminiServer(cfg.geminiApiKey, articlePrompt);
