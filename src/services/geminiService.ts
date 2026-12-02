@@ -470,7 +470,7 @@ export const generateAiImageWithGemini = async (
   const vault = loadSavedGeminiKeys();
   const keys = apiKeyOverride?.trim()
     ? [apiKeyOverride.trim()]
-    : vault.map((k) => k.key).filter(Boolean);
+    : vault.map((k) => k.apiKey).filter(Boolean);
 
   if (keys.length === 0) return null;
 
