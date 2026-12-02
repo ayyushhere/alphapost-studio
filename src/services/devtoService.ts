@@ -1,0 +1,58 @@
+const API_URL = (import.meta as any).env?.VITE_API_URL || 'https://alphapost-backend.onrender.com';
+
+export interface DevToConfig {
+  apiKey: string;
+  smartlinkUrl: string;
+  ctaHeading: string;
+  ctaButtonText: string;
+  defaultTags: string;
+}
+
+const DEVTO_STORAGE_KEY = 'alphastudio_devto_config';
+
+export const loadDevToConfig = (): DevToConfig => {
+  try {
+    const raw = localStorage.getItem(DEVTO_STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return {
+    apiKey: '',
+    smartlinkUrl: '',
+    ctaHeading: 'Want to Automate Your Own Workflow?',
+    ctaButtonText: 'Explore the Free Developer Toolkit Here →',
+    defaultTags: 'programming, ai, webdev, productivity',
+  };
+};
+
+export const saveDevToConfig = (cfg: DevToConfig) => {
+  localStorage.setItem(DEVTO_STORAGE_KEY, JSON.stringify(cfg));
+};
+
+export const testDevToConnection = async (apiKey: string): Promise<{ username: string; name: string }> => {
+  const res = await fetch(`${API_URL}/api/devto/test`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ apiKey }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.error || 'Dev.to connection failed');
+  return data;
+};
+
+export const publishToDevTo = async (payload: {
+  apiKey: string;
+  title: string;
+  bodyMarkdown: string;
+  tags: string[];
+  published?: boolean;
+  canonicalUrl?: string;
+}): Promise<{ id: number; url: string; title: string; published: boolean }> => {
+  const res = await fetch(`${API_URL}/api/devto/publish`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.error || 'Dev.to publish failed');
+  return data;
+};

@@ -226,6 +226,7 @@ export const DashboardLayout: React.FC = () => {
             <nav className="hidden xl:flex items-center gap-1.5 ml-2 shrink-0">
               {[
                 { label: 'Blogger', to: '/dashboard/blogger' },
+                { label: 'Dev.to + Smartlink', to: '/dashboard/devto' },
                 { label: 'WordPress', to: '/dashboard/wordpress' },
                 { label: 'Shorts', to: '/dashboard/shorts-maker' },
                 { label: 'Facebook', to: '/dashboard/facebook' },

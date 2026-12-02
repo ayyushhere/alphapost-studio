@@ -1200,6 +1200,64 @@ setInterval(async () => {
   }
 }, 15 * 60 * 1000);
 
+// ===================== DEV.TO (FOREM) API PROXY =====================
+
+app.post('/api/devto/test', async (req, res) => {
+  const apiKey = String(req.body?.apiKey || '').trim();
+  if (!apiKey) return res.status(400).json({ error: 'Dev.to API key is required.' });
+  try {
+    const r = await fetch('https://dev.to/api/users/me', {
+      headers: { 'api-key': apiKey, 'User-Agent': 'AlphaStudio/1.0' },
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) return res.status(r.status).json({ error: data?.error || 'Invalid Dev.to API key' });
+    res.json({ ok: true, username: data.username, name: data.name });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/devto/publish', async (req, res) => {
+  const { apiKey, title, bodyMarkdown, tags, published = true, canonicalUrl, mainImage } = req.body || {};
+  if (!apiKey || !title || !bodyMarkdown) {
+    return res.status(400).json({ error: 'apiKey, title, and bodyMarkdown are required.' });
+  }
+  try {
+    const cleanTags = Array.isArray(tags)
+      ? tags
+          .map((t) => String(t).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20))
+          .filter(Boolean)
+          .slice(0, 4)
+      : ['programming', 'ai'];
+
+    const r = await fetch('https://dev.to/api/articles', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'api-key': String(apiKey).trim(),
+        'User-Agent': 'AlphaStudio/1.0',
+      },
+      body: JSON.stringify({
+        article: {
+          title: String(title).slice(0, 128),
+          body_markdown: bodyMarkdown,
+          published: Boolean(published),
+          tags: cleanTags,
+          ...(canonicalUrl ? { canonical_url: canonicalUrl } : {}),
+          ...(mainImage ? { main_image: mainImage } : {}),
+        },
+      }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      return res.status(r.status).json({ error: data?.error || `Dev.to API error (${r.status})` });
+    }
+    res.json({ ok: true, id: data.id, url: data.url, title: data.title, published: data.published });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`AlphaPost BYOK API Server running on port ${PORT}`);
 });

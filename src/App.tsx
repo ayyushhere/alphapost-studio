@@ -22,6 +22,7 @@ import { BloggerStudio } from './pages/Dashboard/BloggerStudio';
 import { AlphaBloggingStudio } from './pages/Dashboard/AlphaBloggingStudio';
 import { NewsMakerStudio } from './pages/Dashboard/NewsMakerStudio';
 import { WordPressStudio } from './pages/Dashboard/WordPressStudio';
+import { DevToStudio } from './pages/Dashboard/DevToStudio';
 import { TrafficGainerStudio } from './pages/Dashboard/TrafficGainerStudio';
 import { SocialChannelsStudio } from './pages/Dashboard/SocialChannelsStudio';
 import { CarouselStudio } from './pages/Dashboard/CarouselStudio';
@@ -103,6 +104,7 @@ export const App: React.FC = () => {
           <Route path="alpha-blogging" element={<AlphaBloggingStudio />} />
           <Route path="news-maker" element={<NewsMakerStudio />} />
           <Route path="wordpress" element={<WordPressStudio />} />
+          <Route path="devto" element={<DevToStudio />} />
           <Route path="traffic-gainer" element={<TrafficGainerStudio />} />
 
           {/* Category 3: Social Posting (8) */}
