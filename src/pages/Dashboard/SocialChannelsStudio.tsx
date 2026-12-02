@@ -11,7 +11,8 @@ import {
   Calendar,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { generateRawWithGemini } from '../../services/geminiService';
+import { generateRawWithGemini, generateAiImageWithGemini } from '../../services/geminiService';
+import { fetchBlueskyTrendingTopics, researchTopicWithContext } from '../../services/researchService';
 import {
   postToTelegram,
   postToFacebookPage,
@@ -51,6 +52,7 @@ export const SocialChannelsStudio: React.FC<SocialChannelsStudioProps> = ({
   const [bskyPass, setBskyPass] = useState('');
   const [xAuthToken, setXAuthToken] = useState('');
   const [quoteCardUrl, setQuoteCardUrl] = useState('');
+  const [trendingTopics, setTrendingTopics] = useState<{ displayName: string; description: string }[]>([]);
 
   useEffect(() => {
     setPlatform(defaultPlatform);
@@ -65,6 +67,7 @@ export const SocialChannelsStudio: React.FC<SocialChannelsStudioProps> = ({
     setTgChatId(c.telegram.chatId || '');
     setBskyHandle(c.bluesky.handle || '');
     setBskyPass(c.bluesky.appPassword || '');
+    fetchBlueskyTrendingTopics(8).then(setTrendingTopics).catch(() => {});
   }, []);
 
   const persistCreds = () => {
@@ -100,23 +103,30 @@ export const SocialChannelsStudio: React.FC<SocialChannelsStudioProps> = ({
     setIsGenerating(true);
     setStatus(null);
     try {
+      const research = await researchTopicWithContext(topic, true);
       const prompt = `Write a native, high-engagement ${platform.toUpperCase()} post about: "${topic}".
+Verified context to ground the post:
+${research.facts}
+
 ${platform === 'twitter' ? 'Keep under 260 characters OR format cleanly as 3 punchy thread points.' : ''}
 ${platform === 'telegram' ? 'Use concise <b>bold</b> Telegram HTML formatting with bullet points.' : ''}
-${platform === 'bluesky' ? 'Keep strictly under 265 characters so link fits in 300 chars.' : ''}
+${platform === 'bluesky' ? 'Write a punchy 2-sentence curiosity hook + 2 short hashtags (keep strictly under 230 characters so a link fits in 300 chars).' : ''}
 ${platform === 'instagram' ? 'Include a scroll-stopping caption + 12 low-competition hashtags at the bottom.' : ''}
 Output ONLY the post text ready to publish.`;
 
       const text = await generateRawWithGemini(prompt);
       setPostText(text.trim());
 
-      if (platform === 'twitter' || platform === 'instagram') {
+      const aiImg = await generateAiImageWithGemini(`${topic} — ${research.subject}`);
+      if (aiImg) {
+        setQuoteCardUrl(aiImg);
+      } else {
         const png = await renderGraphicCardToDataUrl({
           width: platform === 'instagram' ? 1080 : 1200,
           height: platform === 'instagram' ? 1080 : 675,
           badgeText: platform.toUpperCase(),
           headline: text.trim().slice(0, 140),
-          footerText: '@alphapost // ZERO-COST CREATOR',
+          footerText: '@alphastudio // ZERO-COST CREATOR',
           accentColor: platform === 'instagram' ? '#EC4899' : '#FFD21F',
         });
         setQuoteCardUrl(png);
@@ -161,7 +171,18 @@ Output ONLY the post text ready to publish.`;
             : `Published to Facebook Page${firstCommentMode && linkUrl ? ' + link dropped in first comment!' : '!'}`,
         });
       } else if (platform === 'bluesky') {
-        await publishToBluesky({ handle: bskyHandle, appPassword: bskyPass }, postText, linkUrl || undefined);
+        await publishToBluesky(
+          { handle: bskyHandle, appPassword: bskyPass },
+          postText,
+          linkUrl
+            ? {
+                uri: linkUrl,
+                title: topic.slice(0, 120) || 'Featured Post',
+                description: postText.slice(0, 200),
+                thumbUrl: quoteCardUrl || undefined,
+              }
+            : undefined
+        );
         setStatus({ ok: true, msg: `Published to Bluesky (@${bskyHandle}) via AT Protocol!` });
       } else {
         navigator.clipboard?.writeText(linkUrl ? `${postText}\n\n${linkUrl}` : postText);
@@ -268,6 +289,25 @@ Output ONLY the post text ready to publish.`;
       {/* Main Composer Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <form onSubmit={handleGenerate} className="lg:col-span-5 nb-card-static p-6 space-y-4">
+          {trendingTopics.length > 0 && (
+            <div>
+              <label className="font-mono text-[10px] uppercase font-bold text-[#22D3EE] block mb-1.5">
+                Live Bluesky Trending (Click to Use)
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {trendingTopics.map((t, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setTopic(t.description ? `${t.displayName} — ${t.description}` : t.displayName)}
+                    className="px-2.5 py-1 rounded-md bg-[#121218] border border-[#2B2B36] hover:border-[#22D3EE] text-[11px] font-bold text-[#D4D4D8] hover:text-[#22D3EE] transition-colors text-left"
+                  >
+                    🔥 {t.displayName}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div>
             <label className="font-mono text-[10px] uppercase font-bold text-[#A1A1AA] block mb-1">
               Topic or Article Angle

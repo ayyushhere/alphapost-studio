@@ -859,6 +859,38 @@ async function generateWithGeminiServer(apiKey, prompt) {
   throw new Error(lastErr);
 }
 
+async function generateAiImageServer(apiKey, prompt) {
+  const imageModels = ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation'];
+  const cleanPrompt = `Create a photorealistic, high-resolution editorial photograph (no text overlays, no watermarks, 16:9 widescreen) illustrating: ${prompt}`;
+  for (const modelId of imageModels) {
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: cleanPrompt }] }],
+            generationConfig: { responseModalities: ['IMAGE', 'TEXT'] },
+          }),
+        }
+      );
+      if (!res.ok) continue;
+      const data = await res.json();
+      const parts = data?.candidates?.[0]?.content?.parts || [];
+      for (const p of parts) {
+        if (p?.inlineData?.data) {
+          return {
+            mimeType: p.inlineData.mimeType || 'image/png',
+            base64: p.inlineData.data,
+          };
+        }
+      }
+    } catch {}
+  }
+  return null;
+}
+
 async function runServerAutoPilot() {
   const cfg = await getAutoPilotConfig();
   if (!cfg.geminiApiKey) throw new Error('Gemini API key is missing in Auto-Pilot settings.');
@@ -962,8 +994,12 @@ Avoid generic AI clichés or vague titles. Start with an <h1> title.`;
   html = html.replace(/^```html\s*/i, '').replace(/```$/i, '').trim();
   const title = (html.match(/<h[12][^>]*>(.*?)<\/h[12]>/i)?.[1] || subject).replace(/<[^>]+>/g, '').trim().slice(0, 110);
 
-  if (coverImageUrl) {
-    html = `<figure style="margin:0 0 22px 0;"><img src="${coverImageUrl}" alt="${title.replace(/"/g, '&quot;')}" style="width:100%;max-width:1200px;border-radius:12px;display:block;" /><figcaption style="font-size:12px;color:#9ca3af;margin-top:6px;">Photo: Wikimedia Commons</figcaption></figure>\n${html}`;
+  // Generate AI cover image first; fallback to Wikimedia photo
+  const aiImage = await generateAiImageServer(cfg.geminiApiKey, `${title} (${query})`);
+  const coverSrc = aiImage ? `data:${aiImage.mimeType};base64,${aiImage.base64}` : coverImageUrl;
+  if (coverSrc) {
+    const caption = aiImage ? 'Illustration: AI Generated' : 'Photo: Wikimedia Commons';
+    html = `<figure style="margin:0 0 22px 0;"><img src="${coverSrc}" alt="${title.replace(/"/g, '&quot;')}" style="width:100%;max-width:1200px;border-radius:12px;display:block;" /><figcaption style="font-size:12px;color:#9ca3af;margin-top:6px;">${caption}</figcaption></figure>\n${html}`;
   }
 
   // 4. Publish to Blogger v3
@@ -1007,7 +1043,19 @@ Avoid generic AI clichés or vague titles. Start with an <h1> title.`;
     const session = await sRes.json();
     if (sRes.ok && session.accessJwt) {
       let thumbBlob;
-      if (coverImageUrl) {
+      if (aiImage?.base64) {
+        try {
+          const buf = Buffer.from(aiImage.base64, 'base64');
+          if (buf.length > 0 && buf.length < 950000) {
+            const uRes = await fetch('https://bsky.social/xrpc/com.atproto.repo.uploadBlob', {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${session.accessJwt}`, 'Content-Type': aiImage.mimeType || 'image/png' },
+              body: buf,
+            });
+            if (uRes.ok) thumbBlob = (await uRes.json()).blob;
+          }
+        } catch {}
+      } else if (coverImageUrl) {
         try {
           const iRes = await fetch(coverImageUrl);
           if (iRes.ok) {

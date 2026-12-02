@@ -458,3 +458,52 @@ Output ONLY valid raw JSON (no markdown code fences) with keys:
     imageBase64: options.imageBase64,
   });
 };
+
+/**
+ * Generates an editorial AI image using the user's Gemini API key(s).
+ * Returns a data URL (image/png or image/jpeg) or null if image generation is unavailable.
+ */
+export const generateAiImageWithGemini = async (
+  prompt: string,
+  apiKeyOverride?: string
+): Promise<string | null> => {
+  const vault = loadSavedGeminiKeys();
+  const keys = apiKeyOverride?.trim()
+    ? [apiKeyOverride.trim()]
+    : vault.map((k) => k.key).filter(Boolean);
+
+  if (keys.length === 0) return null;
+
+  const imageModels = ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation'];
+  const cleanPrompt = `Create a photorealistic, high-resolution editorial photograph (no text overlays, no watermarks, 16:9 widescreen) illustrating: ${prompt}`;
+
+  for (const key of keys) {
+    for (const modelId of imageModels) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${encodeURIComponent(key)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: cleanPrompt }] }],
+              generationConfig: { responseModalities: ['IMAGE', 'TEXT'] },
+            }),
+          }
+        );
+        if (!res.ok) continue;
+        const data = await res.json();
+        const parts = data?.candidates?.[0]?.content?.parts || [];
+        for (const p of parts) {
+          if (p?.inlineData?.data) {
+            const mime = p.inlineData.mimeType || 'image/png';
+            return `data:${mime};base64,${p.inlineData.data}`;
+          }
+        }
+      } catch {
+        // Try next image model / key
+      }
+    }
+  }
+  return null;
+};

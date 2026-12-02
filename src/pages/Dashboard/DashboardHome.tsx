@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Key, Clock, ShieldCheck, Server, Bell, Lightbulb, Link2, Send, AlertCircle } from 'lucide-react';
+import { ArrowUpRight, Key, Clock, ShieldCheck, Server, Bell, Lightbulb, Link2, Send, AlertCircle, Crown, User } from 'lucide-react';
 import { TOOLS_DATA } from '../../data/toolsData';
 import { loadCredentials } from '../../services/storageService';
+import { getCurrentUser, refreshUserProfile, AuthUser } from '../../services/authService';
 
 const API_URL = (import.meta as any).env?.VITE_API_URL || 'https://alphapost-backend.onrender.com';
 
@@ -17,12 +18,16 @@ interface AdminNotice {
 
 export const DashboardHome: React.FC = () => {
   const [creds, setCreds] = useState(loadCredentials());
+  const [user, setUser] = useState<AuthUser | null>(getCurrentUser());
   const [adminNotice, setAdminNotice] = useState<AdminNotice | null>(null);
   const [backendStatus, setBackendStatus] = useState<'loading' | 'live' | 'offline'>('loading');
   const [jobStats, setJobStats] = useState({ waiting: 0, sent: 0, failed: 0 });
 
   useEffect(() => {
     setCreds(loadCredentials());
+    refreshUserProfile().then((u) => {
+      if (u) setUser(u);
+    });
 
     // Fetch admin notice from backend
     fetch(`${API_URL}/api/admin/notice`)
@@ -61,26 +66,63 @@ export const DashboardHome: React.FC = () => {
 
   return (
     <div className="space-y-8">
-      {/* Studio Command Header */}
+      {/* Studio Command Header (Personalized for Logged-in User) */}
       <div className="nb-card-accent p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1.5">
-          <span className="font-mono text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-[#4ADE80] text-[#09090B]">
-            ALPHA POST STUDIO // ZERO-COST BYOK
-          </span>
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#FAFAFA]">
-            All 28 Creator &amp; Automation Tools
-          </h1>
-          <p className="text-xs text-[#A1A1AA]">
-            Every tool runs directly on your own free Gemini key, direct REST APIs, and local device rendering.
-          </p>
+        <div className="flex items-start gap-4">
+          {user && (
+            <div className="w-12 h-12 rounded-xl bg-[#FFD21F] border-2 border-[#FAFAFA] flex items-center justify-center font-display text-xl font-extrabold text-[#09090B] shrink-0">
+              {user.name.charAt(0).toUpperCase()}
+            </div>
+          )}
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-[#4ADE80] text-[#09090B]">
+                ALPHASTUDIO // ZERO-COST BYOK
+              </span>
+              {user && (
+                <span className={`font-mono text-[10px] font-extrabold uppercase px-2 py-0.5 rounded border flex items-center gap-1 ${
+                  user.plan === 'pro' || user.role === 'admin'
+                    ? 'bg-[#FFD21F] text-[#09090B] border-[#FAFAFA]'
+                    : 'bg-[#181822] text-[#22D3EE] border-[#22D3EE]/50'
+                }`}>
+                  {user.plan === 'pro' || user.role === 'admin' ? (
+                    <>
+                      <Crown className="w-3 h-3" /> {user.role === 'admin' ? 'ADMIN · PRO UNLIMITED' : 'PRO PLAN'}
+                    </>
+                  ) : (
+                    <>
+                      <User className="w-3 h-3" /> FREE · {user.remainingPosts ?? Math.max(0, (user.freePostLimit || 20) - (user.postsUsed || 0))} / {user.freePostLimit || 20} POSTS LEFT
+                    </>
+                  )}
+                </span>
+              )}
+            </div>
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#FAFAFA]">
+              {user ? `Welcome back, ${user.name}!` : 'All 28 Creator & Automation Tools'}
+            </h1>
+            <p className="text-xs text-[#A1A1AA]">
+              {user
+                ? `Signed in as ${user.email} · Your AI keys, Blogger sites, and Bluesky automations are ready.`
+                : 'Every tool runs directly on your own free Gemini key, direct REST APIs, and local device rendering.'}
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-2.5 shrink-0">
+          {!user ? (
+            <Link to="/login" className="nb-btn-yellow text-xs px-4 py-2.5 flex items-center gap-1.5">
+              <User className="w-3.5 h-3.5" /> Sign in with Google
+            </Link>
+          ) : user.plan !== 'pro' && user.role !== 'admin' ? (
+            <Link to="/dashboard/billing" className="nb-btn-yellow text-xs px-4 py-2.5 flex items-center gap-1.5">
+              <Crown className="w-3.5 h-3.5" /> Upgrade Pro
+            </Link>
+          ) : null}
           <Link to="/dashboard/accounts" className="nb-btn-dark text-xs px-4 py-2.5 flex items-center gap-1.5">
             <Key className="w-3.5 h-3.5 text-[#FFD21F]" /> Configure Keys
           </Link>
-          <Link to="/dashboard/cron" className="nb-btn-yellow text-xs px-4 py-2.5 flex items-center gap-1.5">
-            <Clock className="w-3.5 h-3.5" /> 24/7 GitHub Crons
+          <Link to="/dashboard/cron" className="nb-btn-dark text-xs px-4 py-2.5 flex items-center gap-1.5">
+            <Clock className="w-3.5 h-3.5 text-[#22D3EE]" /> 24/7 Crons
           </Link>
         </div>
       </div>

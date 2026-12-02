@@ -26,7 +26,7 @@ import {
   publishToBlogger,
   BloggerPostSummary,
 } from '../../services/bloggerService';
-import { generateWithGemini, generateRawWithGemini } from '../../services/geminiService';
+import { generateWithGemini, generateRawWithGemini, generateAiImageWithGemini } from '../../services/geminiService';
 import { consumePostQuota } from '../../services/authService';
 import { testBlueskyConnection, publishToBluesky } from '../../services/socialService';
 import { researchTopicWithContext } from '../../services/researchService';
@@ -312,8 +312,10 @@ export const BloggerStudio: React.FC = () => {
       let finalHtml = html;
       if (rule.makeTitlePicture) {
         const siteLabel = targetSite?.url.replace(/^https?:\/\//, '').slice(0, 32) || rule.blogName;
-        const realCover = research.images[0];
+        const aiCover = await generateAiImageWithGemini(`${h1OrH2} (${rule.category})`);
+        const realCover = !aiCover ? research.images[0] : undefined;
         coverPicUrl =
+          aiCover ||
           realCover?.url ||
           (await renderGraphicCardToDataUrl({
             width: 1200,
@@ -324,18 +326,24 @@ export const BloggerStudio: React.FC = () => {
             accentColor: '#FFD21F',
           }));
 
-        const coverCaption = realCover ? `<figcaption style="font-size:12px;color:#9ca3af;margin-top:6px;">${realCover.credit}</figcaption>` : '';
+        const coverCaption = aiCover
+          ? `<figcaption style="font-size:12px;color:#9ca3af;margin-top:6px;">Illustration: AI Generated</figcaption>`
+          : realCover
+          ? `<figcaption style="font-size:12px;color:#9ca3af;margin-top:6px;">${realCover.credit}</figcaption>`
+          : '';
         finalHtml = `<figure style="margin:0 0 22px 0;"><img src="${coverPicUrl}" alt="${h1OrH2.replace(/"/g, '&quot;')}" style="width:100%;max-width:1200px;border-radius:12px;display:block;" />${coverCaption}</figure>\n${finalHtml}`;
 
-        // Embed up to 2 extra in-article images matching the blog's <h2> section headings
+        // Embed up to 2 extra in-article AI images matching the blog's <h2> section headings
         const h2Matches = [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/gi)].slice(0, 2);
         const sectionAccents = ['#22D3EE', '#4ADE80'];
         for (let i = 0; i < h2Matches.length; i++) {
           const fullTag = h2Matches[i][0];
           const headingText = h2Matches[i][1].replace(/<[^>]+>/g, '').trim();
           if (!headingText) continue;
-          const realSec = research.images[i + 1];
+          const aiSec = await generateAiImageWithGemini(`${headingText} — ${h1OrH2}`);
+          const realSec = !aiSec ? research.images[i + 1] : undefined;
           const secImg =
+            aiSec ||
             realSec?.url ||
             (await renderGraphicCardToDataUrl({
               width: 1200,
@@ -345,7 +353,11 @@ export const BloggerStudio: React.FC = () => {
               footerText: siteLabel,
               accentColor: sectionAccents[i % sectionAccents.length],
             }));
-          const secCaption = realSec ? `<figcaption style="font-size:12px;color:#9ca3af;margin-top:6px;">${realSec.credit}</figcaption>` : '';
+          const secCaption = aiSec
+            ? `<figcaption style="font-size:12px;color:#9ca3af;margin-top:6px;">Illustration: AI Generated</figcaption>`
+            : realSec
+            ? `<figcaption style="font-size:12px;color:#9ca3af;margin-top:6px;">${realSec.credit}</figcaption>`
+            : '';
           const imgBlock = `${fullTag}\n<figure style="margin:16px 0;"><img src="${secImg}" alt="${headingText.replace(/"/g, '&quot;')}" style="width:100%;max-width:1200px;border-radius:12px;display:block;" />${secCaption}</figure>`;
           finalHtml = finalHtml.replace(fullTag, imgBlock);
         }
