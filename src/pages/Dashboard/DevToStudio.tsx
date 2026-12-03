@@ -194,9 +194,19 @@ followed by the full Markdown body (800-1100 words, with ## subheadings, bullet 
 
         <div className="pt-3 border-t-2 border-[#2B2B36] grid grid-cols-1 md:grid-cols-12 gap-3">
           <div className="md:col-span-4">
-            <label className="font-mono text-[10px] uppercase font-bold text-[#FFD21F] block mb-1">
-              Dev.to API Key *
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="font-mono text-[10px] uppercase font-bold text-[#FFD21F]">
+                Dev.to API Key *
+              </label>
+              <a
+                href="https://dev.to/settings/extensions"
+                target="_blank"
+                rel="noreferrer"
+                className="font-mono text-[10px] font-bold text-[#22D3EE] hover:underline"
+              >
+                Sign in with Google on Dev.to &amp; Copy Key →
+              </a>
+            </div>
             <input
               type="password"
               placeholder="Paste your dev.to API key..."
