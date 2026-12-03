@@ -113,16 +113,35 @@ export const postToFacebookPage = async (
   return created;
 };
 
-const createBlueskySession = async (creds: BlueskyCredentials) => {
+const getCachedBlueskySession = (handle: string) => {
+  try {
+    const raw = localStorage.getItem(`alphastudio_bsky_session_${handle}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    // Reuse session for up to 90 minutes to avoid repeated createSession logins
+    if (parsed?.accessJwt && parsed?.did && Date.now() - (parsed.savedAt || 0) < 90 * 60 * 1000) {
+      return parsed;
+    }
+  } catch {}
+  return null;
+};
+
+const createBlueskySession = async (creds: BlueskyCredentials, forceRefresh = false) => {
   if (!creds.handle || !creds.appPassword) {
     throw new Error('Bluesky Handle (e.g. name.bsky.social) and App Password are required.');
+  }
+
+  const cleanHandle = creds.handle.trim().replace(/^@/, '');
+  if (!forceRefresh) {
+    const cached = getCachedBlueskySession(cleanHandle);
+    if (cached) return cached;
   }
 
   const sessionRes = await fetch('https://bsky.social/xrpc/com.atproto.server.createSession', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      identifier: creds.handle.trim().replace(/^@/, ''),
+      identifier: cleanHandle,
       password: creds.appPassword.trim(),
     }),
   });
@@ -132,7 +151,34 @@ const createBlueskySession = async (creds: BlueskyCredentials) => {
     throw new Error(err.message || 'Bluesky authentication failed. Check Handle & App Password.');
   }
 
-  return sessionRes.json();
+  const session = await sessionRes.json();
+  try {
+    localStorage.setItem(
+      `alphastudio_bsky_session_${cleanHandle}`,
+      JSON.stringify({ accessJwt: session.accessJwt, did: session.did, handle: session.handle, savedAt: Date.now() })
+    );
+  } catch {}
+  return session;
+};
+
+const canPostBlueskyLinkToday = (handle: string, maxPerDay = 2): boolean => {
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const key = `alphastudio_bsky_links_${handle}_${today}`;
+    const count = Number(localStorage.getItem(key) || '0');
+    return count < maxPerDay;
+  } catch {
+    return true;
+  }
+};
+
+const recordBlueskyLinkPost = (handle: string) => {
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const key = `alphastudio_bsky_links_${handle}_${today}`;
+    const count = Number(localStorage.getItem(key) || '0');
+    localStorage.setItem(key, String(count + 1));
+  } catch {}
 };
 
 export const testBlueskyConnection = async (creds: BlueskyCredentials) => {
@@ -149,14 +195,19 @@ export const publishToBluesky = async (
   text: string,
   linkOrCard?: string | BlueskyLinkCardOptions
 ) => {
-  const session = await createBlueskySession(creds);
+  let session = await createBlueskySession(creds);
+  const cleanHandle = creds.handle.trim().replace(/^@/, '');
 
-  const linkCard: BlueskyLinkCardOptions | undefined =
+  const rawLinkCard: BlueskyLinkCardOptions | undefined =
     typeof linkOrCard === 'string'
       ? linkOrCard
         ? { uri: linkOrCard, title: linkOrCard, description: 'Read full post on blog.' }
         : undefined
       : linkOrCard;
+
+  // Safe Mode: limit to 2 external link posts per day per account; extra posts go out as safe native text posts
+  const allowLink = rawLinkCard?.uri ? canPostBlueskyLinkToday(cleanHandle, 2) : false;
+  const linkCard = allowLink ? rawLinkCard : undefined;
 
   const linkUrl = linkCard?.uri;
   const fullText = linkUrl
