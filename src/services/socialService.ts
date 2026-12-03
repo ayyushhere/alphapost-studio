@@ -303,6 +303,7 @@ export const publishToBluesky = async (
   }
 
   const created = await recordRes.json();
+  if (linkCard?.uri) recordBlueskyLinkPost(cleanHandle);
   const rkey = String(created.uri || '').split('/').pop();
   const postUrl = rkey ? `https://bsky.app/profile/${session.handle}/post/${rkey}` : undefined;
   return { ...created, postUrl, handle: session.handle };
