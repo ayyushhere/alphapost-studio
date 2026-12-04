@@ -10,14 +10,22 @@ export interface DevToConfig {
 
 const DEVTO_STORAGE_KEY = 'alphastudio_devto_config';
 
+export const DEFAULT_ADSTERRA_SMARTLINK = 'https://asiafilm.org/4/622902898d0cea9f35897d747b292f8e';
+
 export const loadDevToConfig = (): DevToConfig => {
   try {
     const raw = localStorage.getItem(DEVTO_STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        ...parsed,
+        smartlinkUrl: parsed.smartlinkUrl || DEFAULT_ADSTERRA_SMARTLINK,
+      };
+    }
   } catch {}
   return {
     apiKey: '',
-    smartlinkUrl: '',
+    smartlinkUrl: DEFAULT_ADSTERRA_SMARTLINK,
     ctaHeading: 'Want to Automate Your Own Workflow?',
     ctaButtonText: 'Explore the Free Developer Toolkit Here →',
     defaultTags: 'programming, ai, webdev, productivity',

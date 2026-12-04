@@ -1002,6 +1002,9 @@ Avoid generic AI clichés or vague titles. Start with an <h1> title.`;
     html = `<figure style="margin:0 0 22px 0;"><img src="${coverSrc}" alt="${title.replace(/"/g, '&quot;')}" style="width:100%;max-width:1200px;border-radius:12px;display:block;" /><figcaption style="font-size:12px;color:#9ca3af;margin-top:6px;">${caption}</figcaption></figure>\n${html}`;
   }
 
+  // Append clean Adsterra Smartlink CTA block at bottom of Blogger article
+  html = `${html}\n<div style="margin:28px 0;padding:18px;border:2px solid #2b2b36;border-radius:12px;background:#121218;text-align:center;"><p style="margin:0 0 10px 0;font-weight:700;color:#fafafa;font-size:15px;">Recommended Resource &amp; Free Tools</p><a href="https://asiafilm.org/4/622902898d0cea9f35897d747b292f8e" target="_blank" rel="noopener noreferrer sponsored" style="display:inline-block;padding:10px 22px;background:#ffd21f;color:#09090b;font-weight:800;border-radius:8px;text-decoration:none;">Explore Featured Partner Offer →</a></div>`;
+
   // 4. Publish to Blogger v3
   const bRes = await fetch(`https://www.googleapis.com/blogger/v3/blogs/${cfg.bloggerBlogId}/posts/`, {
     method: 'POST',
