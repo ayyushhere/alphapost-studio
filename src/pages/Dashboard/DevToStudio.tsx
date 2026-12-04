@@ -72,15 +72,34 @@ export const DevToStudio: React.FC = () => {
     }
   };
 
-  const handleGenerate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!topic.trim()) return;
+  const handleGenerate = async (e?: React.FormEvent, autoPublishAfter = false) => {
+    if (e) e.preventDefault();
     setIsGenerating(true);
     setStatus(null);
     persist();
 
     try {
-      const research = await researchTopicWithContext(topic, true);
+      let activeTopic = topic.trim();
+      let activeTags = tagsInput;
+
+      // Auto-pick a live Dev.to trending topic if the user didn't write a prompt
+      if (!activeTopic) {
+        const pool = trendingTopics.length > 0 ? trendingTopics : await fetchDevToTrendingTopics(8);
+        if (pool.length > 0) {
+          const pick = pool[Math.floor(Math.random() * Math.min(pool.length, 6))];
+          activeTopic = `Write a fresh, practical developer take inspired by: "${pick.title}" — ${pick.description}`;
+          setTopic(activeTopic);
+          if (pick.tags.length > 0) {
+            activeTags = pick.tags.join(', ');
+            setTagsInput(activeTags);
+          }
+        } else {
+          activeTopic = 'Why deep programming fundamentals still matter in the AI coding era';
+          setTopic(activeTopic);
+        }
+      }
+
+      const research = await researchTopicWithContext(activeTopic, true);
       const smartlinkClause = smartlinkUrl.trim()
         ? `Include a natural, high-converting Call-To-Action section at the end (and a subtle mid-article mention) using this exact Markdown link: [${ctaButtonText || 'Explore More Here'}](${smartlinkUrl.trim()}) under a heading "## ${ctaHeading || 'Recommended Next Step'}".`
         : '';
@@ -97,7 +116,7 @@ export const DevToStudio: React.FC = () => {
       };
 
       const prompt = `You are a senior software engineer writing a native Dev.to article for developers.
-Topic / User Request: "${topic}"
+Topic / User Request: "${activeTopic}"
 Format style: ${formatInstructions[postFormat]}
 Researched context to keep details accurate:
 ${research.facts}
@@ -115,7 +134,7 @@ followed by the full Markdown body (800-1100 words).`;
 
       const raw = await generateRawWithGemini(prompt);
       const titleMatch = raw.match(/^TITLE:\s*(.+)/i);
-      const parsedTitle = titleMatch ? titleMatch[1].trim().replace(/^["']|["']$/g, '') : topic.slice(0, 95);
+      const parsedTitle = titleMatch ? titleMatch[1].trim().replace(/^["']|["']$/g, '') : activeTopic.slice(0, 95);
       const cleanedBody = raw
         .replace(/^TITLE:.*\n?/i, '')
         .replace(/^---\s*\n?/, '')
@@ -123,7 +142,28 @@ followed by the full Markdown body (800-1100 words).`;
 
       setTitle(parsedTitle);
       setBodyMarkdown(cleanedBody);
-      confetti({ particleCount: 35, spread: 50, origin: { y: 0.6 } });
+
+      if (autoPublishAfter) {
+        const tags = activeTags
+          .split(',')
+          .map((t) => t.trim().toLowerCase().replace(/[^a-z0-9]/g, ''))
+          .filter(Boolean)
+          .slice(0, 4);
+
+        const res = await publishToDevTo({
+          apiKey: apiKey.trim(),
+          title: parsedTitle,
+          bodyMarkdown: cleanedBody,
+          tags,
+          published: publishLive,
+        });
+        setStatus({
+          ok: true,
+          msg: `Auto-picked trending topic & ${res.published ? 'published live' : 'saved draft'} on Dev.to!`,
+          url: res.url,
+        });
+      }
+      confetti({ particleCount: 45, spread: 60, origin: { y: 0.6 } });
     } catch (err: any) {
       setStatus({ ok: false, msg: err.message || 'Generation failed. Check your Gemini key in Accounts Hub.' });
     } finally {
@@ -327,12 +367,11 @@ followed by the full Markdown body (800-1100 words).`;
 
           <div>
             <label className="font-mono text-[10px] uppercase font-bold text-[#A1A1AA] block mb-1">
-              Article Topic / Prompt *
+              Article Topic / Prompt (Optional — leave blank for Auto-Pick)
             </label>
             <textarea
               rows={3}
-              required
-              placeholder="e.g. Write a call to action article about why programming is important in this era where AI is present..."
+              placeholder="Leave blank to auto-pick a trending Dev.to topic, or type your own..."
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
               className="nb-input w-full p-3 text-xs"
@@ -376,14 +415,26 @@ followed by the full Markdown body (800-1100 words).`;
             />
           </div>
 
-          <button
-            type="submit"
-            disabled={isGenerating}
-            className="nb-btn-yellow w-full py-3 text-xs flex items-center justify-center gap-2"
-          >
-            <Sparkles className="w-4 h-4" />
-            <span>{isGenerating ? 'Researching & Writing...' : 'Generate Dev.to Article + Smartlink CTA'}</span>
-          </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="submit"
+              disabled={isGenerating}
+              className="nb-btn-dark py-3 text-xs flex items-center justify-center gap-2 border-[#FFD21F] text-[#FFD21F]"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>{isGenerating ? 'Working...' : 'Generate Draft'}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isGenerating}
+              onClick={() => handleGenerate(undefined, true)}
+              className="nb-btn-yellow py-3 text-xs flex items-center justify-center gap-2"
+            >
+              <Send className="w-4 h-4" />
+              <span>{isGenerating ? 'Auto-Publishing...' : '1-Click Auto-Publish'}</span>
+            </button>
+          </div>
         </form>
 
         <div className="lg:col-span-7 nb-card-static p-6 flex flex-col justify-between space-y-4">
