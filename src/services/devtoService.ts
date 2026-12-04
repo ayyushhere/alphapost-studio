@@ -56,3 +56,32 @@ export const publishToDevTo = async (payload: {
   if (!res.ok) throw new Error(data?.error || 'Dev.to publish failed');
   return data;
 };
+
+export interface DevToTrendingArticle {
+  title: string;
+  description: string;
+  tags: string[];
+  reactions: number;
+  comments: number;
+}
+
+/**
+ * Fetches live top developer articles from Dev.to (last 7 days) so topics match what Dev.to readers actually engage with.
+ */
+export const fetchDevToTrendingTopics = async (limit = 8): Promise<DevToTrendingArticle[]> => {
+  try {
+    const res = await fetch(`https://dev.to/api/articles?top=7&per_page=${limit}`);
+    if (!res.ok) return [];
+    const data = await res.json();
+    if (!Array.isArray(data)) return [];
+    return data.map((a: any) => ({
+      title: String(a.title || ''),
+      description: String(a.description || ''),
+      tags: Array.isArray(a.tag_list) ? a.tag_list.slice(0, 4) : [],
+      reactions: Number(a.positive_reactions_count || 0),
+      comments: Number(a.comments_count || 0),
+    }));
+  } catch {
+    return [];
+  }
+};

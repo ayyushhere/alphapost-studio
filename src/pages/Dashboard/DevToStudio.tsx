@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { generateRawWithGemini } from '../../services/geminiService';
-import { fetchBlueskyTrendingTopics, researchTopicWithContext } from '../../services/researchService';
+import { researchTopicWithContext } from '../../services/researchService';
 import { publishToBluesky } from '../../services/socialService';
 import { loadCredentials } from '../../services/storageService';
 import {
@@ -19,6 +19,8 @@ import {
   saveDevToConfig,
   testDevToConnection,
   publishToDevTo,
+  fetchDevToTrendingTopics,
+  DevToTrendingArticle,
 } from '../../services/devtoService';
 
 export const DevToStudio: React.FC = () => {
@@ -30,19 +32,20 @@ export const DevToStudio: React.FC = () => {
   const [tagsInput, setTagsInput] = useState(initialCfg.defaultTags);
 
   const [topic, setTopic] = useState('');
+  const [postFormat, setPostFormat] = useState<'tutorial' | 'deep-dive' | 'opinion' | 'roundup'>('opinion');
   const [title, setTitle] = useState('');
   const [bodyMarkdown, setBodyMarkdown] = useState('');
   const [publishLive, setPublishLive] = useState(true);
   const [shareBluesky, setShareBluesky] = useState(true);
 
-  const [trendingTopics, setTrendingTopics] = useState<{ displayName: string; description: string }[]>([]);
+  const [trendingTopics, setTrendingTopics] = useState<DevToTrendingArticle[]>([]);
   const [isTesting, setIsTesting] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [status, setStatus] = useState<{ ok: boolean; msg: string; url?: string } | null>(null);
 
   useEffect(() => {
-    fetchBlueskyTrendingTopics(8).then(setTrendingTopics).catch(() => {});
+    fetchDevToTrendingTopics(8).then(setTrendingTopics).catch(() => {});
   }, []);
 
   const persist = () => {
@@ -82,17 +85,33 @@ export const DevToStudio: React.FC = () => {
         ? `Include a natural, high-converting Call-To-Action section at the end (and a subtle mid-article mention) using this exact Markdown link: [${ctaButtonText || 'Explore More Here'}](${smartlinkUrl.trim()}) under a heading "## ${ctaHeading || 'Recommended Next Step'}".`
         : '';
 
-      const prompt = `Write an engaging, human-sounding Dev.to technical/editorial article in clean Markdown (do NOT include a top # title line; start with a strong opening hook paragraph).
+      const formatInstructions: Record<typeof postFormat, string> = {
+        tutorial:
+          'Format as a practical developer tutorial with clean fenced code blocks (e.g. ```ts or ```js), step-by-step explanations, and a real working example.',
+        'deep-dive':
+          'Format as an engineering deep-dive covering architecture, trade-offs, performance/security considerations, and concrete technical examples.',
+        opinion:
+          'Format as a thoughtful Dev.to #discuss / career & engineering perspective post with clear arguments, real-world developer examples, and an open-ended question at the end to spark comments.',
+        roundup:
+          'Format as a concise, high-signal developer toolkit/resource breakdown with clear use-cases and practical tips.',
+      };
+
+      const prompt = `You are a senior software engineer writing a native Dev.to article for developers.
 Topic / User Request: "${topic}"
-Researched real-world context:
+Format style: ${formatInstructions[postFormat]}
+Researched context to keep details accurate:
 ${research.facts}
 
 ${smartlinkClause}
 
-First line of your output MUST be:
-TITLE: <catchy, specific Dev.to article title under 100 chars>
+RULES FOR DEV.TO READERS:
+1. Do NOT write generic non-technical fluff or AI clichés ("delve", "in today's fast-paced digital world", "revolutionize").
+2. Write directly to software developers in clean Markdown (## subheadings, bullet points, code blocks where helpful, bold key terms).
+3. End with a short discussion prompt asking readers for their experience in the comments.
+4. First line MUST be:
+TITLE: <developer-friendly Dev.to title under 100 chars>
 ---
-followed by the full Markdown body (800-1100 words, with ## subheadings, bullet points, practical takeaways, and zero AI clichés like "delve" or "in today's fast-paced world").`;
+followed by the full Markdown body (800-1100 words).`;
 
       const raw = await generateRawWithGemini(prompt);
       const titleMatch = raw.match(/^TITLE:\s*(.+)/i);
@@ -269,22 +288,42 @@ followed by the full Markdown body (800-1100 words, with ## subheadings, bullet 
           {trendingTopics.length > 0 && (
             <div>
               <label className="font-mono text-[10px] uppercase font-bold text-[#22D3EE] block mb-1.5">
-                Live Bluesky Trending (Click to Use)
+                Live Dev.to Trending This Week (Click to Adapt)
               </label>
               <div className="flex flex-wrap gap-1.5">
                 {trendingTopics.map((t, i) => (
                   <button
                     key={i}
                     type="button"
-                    onClick={() => setTopic(t.description ? `${t.displayName} — ${t.description}` : t.displayName)}
+                    onClick={() => {
+                      setTopic(`Write a fresh developer take inspired by: "${t.title}" — ${t.description}`);
+                      if (t.tags.length > 0) setTagsInput(t.tags.join(', '));
+                    }}
                     className="px-2.5 py-1 rounded-md bg-[#121218] border border-[#2B2B36] hover:border-[#22D3EE] text-[11px] font-bold text-[#D4D4D8] hover:text-[#22D3EE] text-left"
+                    title={`${t.reactions} reactions · ${t.comments} comments`}
                   >
-                    🔥 {t.displayName}
+                    ⚡ {t.title.slice(0, 52)}{t.title.length > 52 ? '…' : ''} ({t.reactions}❤)
                   </button>
                 ))}
               </div>
             </div>
           )}
+
+          <div>
+            <label className="font-mono text-[10px] uppercase font-bold text-[#A1A1AA] block mb-1">
+              Dev.to Article Format
+            </label>
+            <select
+              value={postFormat}
+              onChange={(e) => setPostFormat(e.target.value as any)}
+              className="nb-input w-full px-3 py-2 text-xs font-bold"
+            >
+              <option value="opinion">Developer Perspective / #discuss (AI Era, Career)</option>
+              <option value="tutorial">Practical Tutorial (with Code Blocks)</option>
+              <option value="deep-dive">Engineering Deep-Dive &amp; Architecture</option>
+              <option value="roundup">Developer Toolkit / Resource Roundup</option>
+            </select>
+          </div>
 
           <div>
             <label className="font-mono text-[10px] uppercase font-bold text-[#A1A1AA] block mb-1">
